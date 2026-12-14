@@ -1,0 +1,182 @@
+import React, { useState } from 'react';
+import {
+  Lock,
+  Mail,
+  ArrowRight,
+  Sun,
+  Moon,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { BrandLogo } from '../components/common/BrandLogo';
+import { ScrollReveal } from '../components/common/ScrollMotion';
+import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { ApiError } from '../services/api';
+import { usePageMeta } from '../utils/seo';
+
+export function LoginPage() {
+  usePageMeta(
+    'Sign In | Sentinel GuardOps',
+    'Sign in to your Sentinel GuardOps Company, Supervisor, Guard, or Platform Admin portal.',
+  );
+  const { loginWithCredentials } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      await loginWithCredentials(identifier, password);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'PASSWORD_SETUP_REQUIRED') {
+        setError(
+          'Your account is waiting for password setup. Please open the private invite link sent to you via SMS (or ask your company owner to share your invite link) to create your password first.',
+        );
+      } else {
+        setError(err instanceof Error ? err.message : 'Unable to sign in');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F1F5F9] dark:bg-[#0B1324] text-slate-900 dark:text-slate-100 flex flex-col justify-between p-4 sm:p-6">
+      {/* Minimal Header */}
+      <div className="w-full max-w-5xl mx-auto flex items-center justify-between gap-3">
+        <div className="flex items-center gap-4">
+          <Link to="/" className="focus:outline-none">
+            <BrandLogo lightText={theme === 'dark'} />
+          </Link>
+          <Link
+            to="/"
+            className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#10A878] transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Website</span>
+          </Link>
+        </div>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          className="p-2.5 rounded-xl border border-slate-200 dark:border-[#1E2E4A] bg-white dark:bg-[#121E36] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
+        >
+          {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+        </button>
+      </div>
+
+      {/* Centered Minimalist Auth Card */}
+      <main className="w-full max-w-[460px] mx-auto my-8">
+        <ScrollReveal immediate className="rounded-2xl border border-slate-200 dark:border-[#1E2E4A] bg-white dark:bg-[#121E36] p-6 sm:p-8 shadow-xl">
+          <div className="flex flex-col items-center text-center mb-6">
+            <div className="mb-3">
+              <BrandLogo compact size="lg" lightText={theme === 'dark'} />
+            </div>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+              Sign in to Sentinel GuardOps
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Company owners, supervisors, and guards sign in here
+            </p>
+          </div>
+
+          {error && (
+            <div
+              role="alert"
+              className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs font-medium text-red-600 dark:text-red-300"
+            >
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSignIn} className="space-y-4">
+            <div>
+              <label
+                htmlFor="login-email"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+              >
+                Work Email or Employee ID
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="login-email"
+                  type="text"
+                  required
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="name@company.com or GRD-1001"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#24395D] bg-slate-50 dark:bg-[#0D182D] text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#10A878]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+              >
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 dark:border-[#24395D] bg-slate-50 dark:bg-[#0D182D] text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#10A878]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full h-11 rounded-xl bg-[#10A878] hover:bg-[#0E9369] disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </form>
+
+          <p className="mt-5 text-center text-xs text-slate-500 dark:text-slate-400">
+            New guard or supervisor? Open your private SMS invite link to set your password.
+          </p>
+
+          <p className="mt-2 text-center text-xs text-slate-500 dark:text-slate-400">
+            New security company?{' '}
+            <Link to="/register" className="font-bold text-[#10A878] hover:underline">
+              Register Your Company
+            </Link>
+          </p>
+        </ScrollReveal>
+      </main>
+
+      <footer className="text-center text-[11px] text-slate-500 dark:text-slate-500">
+        Samley Technologies · Sentinel GuardOps Security Operations Platform
+      </footer>
+    </div>
+  );
+}
