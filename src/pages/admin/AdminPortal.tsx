@@ -128,6 +128,7 @@ export function AdminPortal() {
 
   useRealtime((event) => {
     if (
+      event === 'ws:reconnected' ||
       event.startsWith('company:') ||
       event.startsWith('notification:') ||
       event.startsWith('billing:') ||

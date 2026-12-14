@@ -993,5 +993,54 @@ export function validateMoolreCheckoutInput(input: {
   return { valid: true, channel };
 }
 
+export function validateAdminInvoiceInput(input: {
+  companyId?: string;
+  period?: string;
+  amount?: number | string;
+  status?: string;
+}): { valid: boolean; numericAmount?: number; status?: 'Paid' | 'Pending' | 'Overdue'; error?: string } {
+  if (!input.companyId || !input.companyId.trim()) {
+    return { valid: false, error: 'Please select a registered security company.' };
+  }
+  if (!input.period || !input.period.trim()) {
+    return { valid: false, error: 'Please enter a valid billing period (e.g. Dec 2026).' };
+  }
+  const numericAmount = Number(input.amount);
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    return { valid: false, error: 'Please enter a valid positive invoice amount in GH₵.' };
+  }
+  const status = input.status ?? 'Pending';
+  if (!['Paid', 'Pending', 'Overdue'].includes(status)) {
+    return { valid: false, error: 'Invoice status must be Pending, Paid, or Overdue.' };
+  }
+  return {
+    valid: true,
+    numericAmount: Math.round(numericAmount * 100) / 100,
+    status: status as 'Paid' | 'Pending' | 'Overdue',
+  };
+}
+
+export function buildNextInvoiceId(
+  existingIds: string[],
+  year: number = new Date().getFullYear(),
+): string {
+  const prefix = `INV-${year}-`;
+  let maxSeq = 1100;
+  for (const id of existingIds) {
+    if (!id.startsWith(prefix)) continue;
+    const suffix = Number(id.slice(prefix.length));
+    if (Number.isInteger(suffix) && suffix > maxSeq) {
+      maxSeq = suffix;
+    }
+  }
+  const existingSet = new Set(existingIds);
+  let next = maxSeq + 1;
+  while (existingSet.has(`${prefix}${next}`)) {
+    next += 1;
+  }
+  return `${prefix}${next}`;
+}
+
+
 
 

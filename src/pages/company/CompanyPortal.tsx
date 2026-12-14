@@ -355,8 +355,10 @@ export function CompanyPortal() {
     }
 
     if (
+      event === 'ws:reconnected' ||
       event === 'company:updated' ||
       event === 'billing:updated' ||
+      event.startsWith('notification:') ||
       event.startsWith('duty:') ||
       event.startsWith('guard:') ||
       event.startsWith('supervisor:') ||

@@ -7,7 +7,16 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { createServer as createViteServer } from 'vite';
 import { dbStore, hashPassword } from './server/database.ts';
 import {
+  SESSION_TTL_MS,
+  createSignedSessionToken,
+  pruneExpiredSessions,
+  pruneRevokedSessionIds,
+  verifySignedSessionToken,
+  type PersistedSessionRecord,
+} from './server/session.ts';
+import {
   MONTHLY_SUBSCRIPTION_FEE_GHS,
+  buildNextInvoiceId,
   computeAdminMetrics,
   computeCompanyMetrics,
   computeNextMonthlyExpiryIso,
@@ -20,6 +29,7 @@ import {
   resolveShiftWindow,
   sanitizeSosNote,
   sortSosAlertsByUrgency,
+  validateAdminInvoiceInput,
   validateClientOnboardingInput,
   validateCompanyRegistrationInput,
   validateGuardUpdateInput,
@@ -55,15 +65,34 @@ import type {
   UserRole,
 } from './src/types/guardops.ts';
 
-interface SessionRecord {
-  token: string;
-  userId: string;
-  role: UserRole;
-  createdAt: number;
+const sessions = new Map<string, PersistedSessionRecord>();
+const SESSION_COOKIE = 'guardops_session';
+
+function getSessionSigningSecret(): string {
+  const envSecret = process.env.SESSION_SECRET?.trim();
+  if (envSecret) return envSecret;
+  const db = dbStore.read();
+  if (db.platformSettings?.sessionSecret) {
+    return db.platformSettings.sessionSecret;
+  }
+  const generated = crypto.randomBytes(32).toString('hex');
+  dbStore.mutate((mutDb) => {
+    mutDb.platformSettings = {
+      ...(mutDb.platformSettings ?? { superAdminPhone: '' }),
+      sessionSecret: generated,
+    };
+  });
+  return generated;
 }
 
-const sessions = new Map<string, SessionRecord>();
-const SESSION_COOKIE = 'guardops_session';
+function hydrateSessionsFromStore(): void {
+  const db = dbStore.read();
+  const active = pruneExpiredSessions(db.sessions);
+  sessions.clear();
+  for (const [sid, rec] of Object.entries(active)) {
+    sessions.set(sid, rec);
+  }
+}
 
 function parseCookies(cookieHeader: string | undefined): Record<string, string> {
   const result: Record<string, string> = {};
@@ -82,27 +111,158 @@ function parseCookies(cookieHeader: string | undefined): Record<string, string> 
 function getTokenFromRequest(req: Request): string | null {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authHeader.slice(7).trim();
+    const raw = authHeader.slice(7).trim();
+    if (raw && raw !== 'null' && raw !== 'undefined') {
+      return raw;
+    }
   }
   const cookies = parseCookies(req.headers.cookie);
   return cookies[SESSION_COOKIE] ?? null;
 }
 
-function createSessionForUser(user: AuthUser, res: Response): string {
-  const token = crypto.randomBytes(24).toString('hex');
-  sessions.set(token, {
-    token,
+function resolveCookieSecurity(req?: Request): { secure: boolean; sameSite: 'none' | 'lax' } {
+  const forwardedProto = req?.headers['x-forwarded-proto'];
+  const proto = Array.isArray(forwardedProto)
+    ? forwardedProto[0]
+    : typeof forwardedProto === 'string'
+      ? forwardedProto.split(',')[0].trim()
+      : '';
+  const isHttps = Boolean(req?.secure || proto === 'https');
+  return {
+    secure: isHttps,
+    sameSite: isHttps ? 'none' : 'lax',
+  };
+}
+
+function createSessionForUser(user: AuthUser, res: Response, req?: Request): string {
+  const now = Date.now();
+  const sid = crypto.randomBytes(16).toString('hex');
+  const expiresAt = now + SESSION_TTL_MS;
+  const record: PersistedSessionRecord = {
+    sid,
     userId: user.id,
     role: user.role,
-    createdAt: Date.now(),
+    createdAt: now,
+    expiresAt,
+  };
+  sessions.set(sid, record);
+  dbStore.mutate((db) => {
+    const nextSessions = pruneExpiredSessions(db.sessions, now);
+    nextSessions[sid] = record;
+    db.sessions = nextSessions;
+    db.revokedSessionIds = pruneRevokedSessionIds(db.revokedSessionIds, now);
   });
-  res.cookie(SESSION_COOKIE, token, {
+
+  const signedToken = createSignedSessionToken(
+    {
+      sid,
+      userId: user.id,
+      role: user.role,
+      iat: now,
+      exp: expiresAt,
+    },
+    getSessionSigningSecret(),
+  );
+
+  const cookieSec = resolveCookieSecurity(req);
+  res.cookie(SESSION_COOKIE, signedToken, {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: cookieSec.sameSite,
+    secure: cookieSec.secure,
     path: '/',
-    maxAge: 1000 * 60 * 60 * 12,
+    maxAge: SESSION_TTL_MS,
   });
-  return token;
+  return signedToken;
+}
+
+function resolveActiveSession(token: string): PersistedSessionRecord | null {
+  const now = Date.now();
+  const db = dbStore.read();
+
+  // 1. Direct lookup in memory or DB by raw token/sid
+  const direct = sessions.get(token) ?? db.sessions?.[token];
+  if (direct) {
+    if (direct.expiresAt <= now || db.revokedSessionIds?.[direct.sid]) {
+      sessions.delete(token);
+      return null;
+    }
+    return direct;
+  }
+
+  // 2. Verify HMAC-signed token (survives multi-instance & restarts when secret/DB persists)
+  const verified = verifySignedSessionToken(token, getSessionSigningSecret(), now);
+  if (!verified) return null;
+  if (db.revokedSessionIds?.[verified.sid]) return null;
+
+  const existingBySid = sessions.get(verified.sid) ?? db.sessions?.[verified.sid];
+  if (existingBySid) {
+    if (existingBySid.expiresAt <= now) {
+      sessions.delete(verified.sid);
+      return null;
+    }
+    sessions.set(verified.sid, existingBySid);
+    return existingBySid;
+  }
+
+  // Re-hydrate valid signed session for active user
+  const userRecord = dbStore.findUserById(verified.userId);
+  if (!userRecord) return null;
+
+  const hydrated: PersistedSessionRecord = {
+    sid: verified.sid,
+    userId: verified.userId,
+    role: verified.role,
+    createdAt: verified.iat,
+    expiresAt: verified.exp,
+  };
+  sessions.set(verified.sid, hydrated);
+  return hydrated;
+}
+
+function revokeSessionToken(token: string | null): void {
+  if (!token) return;
+  const now = Date.now();
+  const verified = verifySignedSessionToken(token, getSessionSigningSecret(), now);
+  const sid = verified?.sid ?? token;
+  sessions.delete(token);
+  sessions.delete(sid);
+  dbStore.mutate((db) => {
+    if (db.sessions) {
+      delete db.sessions[token];
+      delete db.sessions[sid];
+    }
+    db.revokedSessionIds = pruneRevokedSessionIds(db.revokedSessionIds, now);
+    db.revokedSessionIds[sid] = verified?.exp ?? now + SESSION_TTL_MS;
+  });
+}
+
+function revokeSessionsForUserIds(userIds: Set<string>): void {
+  if (userIds.size === 0) return;
+  const now = Date.now();
+  const sidsToRevoke: Array<{ sid: string; exp: number }> = [];
+  for (const [key, sess] of sessions.entries()) {
+    if (userIds.has(sess.userId)) {
+      sidsToRevoke.push({ sid: sess.sid, exp: sess.expiresAt });
+      sessions.delete(key);
+    }
+  }
+  dbStore.mutate((db) => {
+    if (db.sessions) {
+      for (const [key, sess] of Object.entries(db.sessions)) {
+        if (userIds.has(sess.userId)) {
+          sidsToRevoke.push({ sid: sess.sid, exp: sess.expiresAt });
+          delete db.sessions[key];
+        }
+      }
+    }
+    db.revokedSessionIds = pruneRevokedSessionIds(db.revokedSessionIds, now);
+    for (const item of sidsToRevoke) {
+      db.revokedSessionIds[item.sid] = Math.max(
+        db.revokedSessionIds[item.sid] ?? 0,
+        item.exp,
+      );
+    }
+  });
 }
 
 function resolveClientIp(req: Request): string {
@@ -128,7 +288,7 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): voi
     res.status(401).json({ error: 'Authentication required' });
     return;
   }
-  const session = sessions.get(token);
+  const session = resolveActiveSession(token);
   if (!session) {
     res.status(401).json({ error: 'Session expired or invalid' });
     return;
@@ -280,7 +440,9 @@ interface RawBodyRequest extends Request {
 
 async function startServer(): Promise<void> {
   await dbStore.init();
+  hydrateSessionsFromStore();
   const app = express();
+  app.set('trust proxy', true);
   app.use(
     express.json({
       limit: '4mb',
@@ -802,8 +964,47 @@ async function startServer(): Promise<void> {
     };
   }
 
-  wss.on('connection', (ws) => {
+  interface LiveWebSocket extends WebSocket {
+    isAlive?: boolean;
+  }
+
+  wss.on('connection', (ws: LiveWebSocket) => {
+    ws.isAlive = true;
+    ws.on('pong', () => {
+      ws.isAlive = true;
+    });
+    ws.on('message', (raw) => {
+      ws.isAlive = true;
+      try {
+        const msg = JSON.parse(String(raw)) as { type?: string };
+        if (msg?.type === 'ping' && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ event: 'ws:pong', payload: { ts: Date.now() }, timestamp: new Date().toISOString() }));
+        }
+      } catch {
+        // ignore non-json frames
+      }
+    });
     ws.send(JSON.stringify({ event: 'ws:connected', payload: { status: 'connected' }, timestamp: new Date().toISOString() }));
+  });
+
+  const wsHeartbeatTimer = setInterval(() => {
+    for (const client of wss.clients) {
+      const sock = client as LiveWebSocket;
+      if (sock.isAlive === false) {
+        sock.terminate();
+        continue;
+      }
+      sock.isAlive = false;
+      try {
+        sock.ping();
+      } catch {
+        sock.terminate();
+      }
+    }
+  }, 25_000);
+
+  wss.on('close', () => {
+    clearInterval(wsHeartbeatTimer);
   });
 
   // Health Check & Platform Maintenance State
@@ -852,7 +1053,7 @@ async function startServer(): Promise<void> {
       }
     });
     const safeUser = dbStore.sanitizeUser(userRecord);
-    const token = createSessionForUser(safeUser, res);
+    const token = createSessionForUser(safeUser, res, req);
     res.json({ user: safeUser, token });
   });
 
@@ -989,7 +1190,7 @@ async function startServer(): Promise<void> {
     }
 
     const safeUser = dbStore.sanitizeUser(outcome.userRecord);
-    const sessionToken = createSessionForUser(safeUser, res);
+    const sessionToken = createSessionForUser(safeUser, res, req);
     res.json({ user: safeUser, token: sessionToken });
   });
 
@@ -1122,7 +1323,7 @@ async function startServer(): Promise<void> {
     });
 
     const safeUser = dbStore.sanitizeUser(createdUser);
-    const token = createSessionForUser(safeUser, res);
+    const token = createSessionForUser(safeUser, res, req);
     const accessLock = evaluateCompanyAccessLock(createdCompany);
     broadcastEvent('company:updated', createdCompany);
     res.status(201).json({ user: safeUser, company: createdCompany, accessLock, token });
@@ -1134,7 +1335,7 @@ async function startServer(): Promise<void> {
       res.json({ authenticated: false, user: null });
       return;
     }
-    const session = sessions.get(token);
+    const session = resolveActiveSession(token);
     const userRecord = session ? dbStore.findUserById(session.userId) : undefined;
     if (!userRecord) {
       res.json({ authenticated: false, user: null });
@@ -1149,8 +1350,13 @@ async function startServer(): Promise<void> {
 
   app.post('/api/auth/logout', (req: AuthedRequest, res) => {
     const token = getTokenFromRequest(req);
-    if (token) sessions.delete(token);
-    res.clearCookie(SESSION_COOKIE, { path: '/' });
+    revokeSessionToken(token);
+    const cookieSec = resolveCookieSecurity(req);
+    res.clearCookie(SESSION_COOKIE, {
+      path: '/',
+      sameSite: cookieSec.sameSite,
+      secure: cookieSec.secure,
+    });
     res.json({ ok: true });
   });
 
@@ -1437,9 +1643,9 @@ async function startServer(): Promise<void> {
 
     const nowIso = new Date().toISOString();
     const periodLabel = new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-    const { invoice, payment } = dbStore.mutate((mutDb) => {
+    const { invoice, payment, updatedCompany } = dbStore.mutate((mutDb) => {
       const targetComp = mutDb.companies.find((c) => c.id === comp.id)!;
-      const invId = `INV-${new Date().getFullYear()}-${String(1100 + mutDb.invoices.length + 1)}`;
+      const invId = buildNextInvoiceId(mutDb.invoices.map((i) => i.id));
       const newInv: BillingInvoiceRecord = {
         id: invId,
         companyId: targetComp.id,
@@ -1477,8 +1683,11 @@ async function startServer(): Promise<void> {
       if (targetComp.paymentStatus !== 'Paid') {
         targetComp.paymentStatus = 'Pending Verification';
       }
-      return { invoice: newInv, payment: newPayment };
+      return { invoice: newInv, payment: newPayment, updatedCompany: targetComp };
     });
+
+    broadcastEvent('billing:updated', invoice);
+    broadcastEvent('company:updated', updatedCompany);
 
     let settled: Awaited<ReturnType<typeof settleConfirmedMoolrePayment>> = null;
     if (immediateTxStatus === 1) {
@@ -1976,11 +2185,7 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    for (const [tok, sess] of sessions.entries()) {
-      if (sess.userId === supervisorId) {
-        sessions.delete(tok);
-      }
-    }
+    revokeSessionsForUserIds(new Set([supervisorId]));
 
     for (const loc of result.affectedLocations) {
       broadcastEvent('location:updated', loc);
@@ -2397,11 +2602,7 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    for (const [tok, sess] of sessions.entries()) {
-      if (sess.userId === guardId) {
-        sessions.delete(tok);
-      }
-    }
+    revokeSessionsForUserIds(new Set([guardId]));
 
     if (result.updatedLocation) {
       broadcastEvent('location:updated', result.updatedLocation);
@@ -4251,29 +4452,29 @@ async function startServer(): Promise<void> {
   app.post('/api/admin/invoices', requireAuth, requireRole(['admin']), (req: AuthedRequest, res) => {
     const { companyId, amount, period, planName, status } = req.body as {
       companyId?: string;
-      amount?: number;
+      amount?: number | string;
       period?: string;
       planName?: string;
       status?: 'Paid' | 'Pending' | 'Overdue';
     };
-    const numericAmount = Number(amount);
-    if (!companyId || !period || !period.trim() || !Number.isFinite(numericAmount) || numericAmount <= 0) {
-      res.status(400).json({ error: 'Valid company, billing period, and positive amount are required' });
+    const validation = validateAdminInvoiceInput({ companyId, period, amount, status });
+    if (!validation.valid || validation.numericAmount === undefined || !validation.status) {
+      res.status(400).json({ error: validation.error ?? 'Valid company, billing period, and positive amount are required' });
       return;
     }
 
     const created = dbStore.mutate((db) => {
-      const comp = db.companies.find((c) => c.id === companyId);
+      const comp = db.companies.find((c) => c.id === companyId!.trim());
       if (!comp) return null;
-      const invoiceId = `INV-${new Date().getFullYear()}-${String(1100 + db.invoices.length + 1)}`;
+      const invoiceId = buildNextInvoiceId(db.invoices.map((i) => i.id));
       const inv: BillingInvoiceRecord = {
         id: invoiceId,
         companyId: comp.id,
         companyName: comp.name,
         planName: (planName ?? comp.planName).trim(),
-        amount: numericAmount,
-        period: period.trim(),
-        status: status ?? 'Pending',
+        amount: validation.numericAmount!,
+        period: period!.trim(),
+        status: validation.status!,
         issuedAt: new Date().toISOString().slice(0, 10),
       };
       db.invoices.unshift(inv);
@@ -4286,6 +4487,15 @@ async function startServer(): Promise<void> {
         createdAt: new Date().toISOString(),
         statusLabel: inv.status,
         tone: inv.status === 'Paid' ? 'emerald' : 'amber',
+      });
+      db.notifications.unshift({
+        id: `notif-inv-${Date.now()}`,
+        roleTarget: 'company',
+        title: `New Invoice Issued (${inv.id})`,
+        message: `${comp.name}: GH₵${inv.amount.toLocaleString()} for ${inv.period} (${inv.status}).`,
+        timeAgo: 'Just now',
+        read: false,
+        tone: inv.status === 'Paid' ? 'success' : 'warning',
       });
       db.auditLogs.unshift({
         id: `aud-${Date.now()}`,
@@ -4300,11 +4510,12 @@ async function startServer(): Promise<void> {
     });
 
     if (!created) {
-      res.status(404).json({ error: 'Company not found' });
+      res.status(404).json({ error: 'Selected security company was not found' });
       return;
     }
 
     broadcastEvent('billing:updated', created);
+    broadcastEvent('notification:updated', { companyId: created.companyId, invoiceId: created.id });
     res.status(201).json({ invoice: created });
   });
 
@@ -4528,11 +4739,7 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    for (const [tok, sess] of sessions.entries()) {
-      if (removed.companyUserIds.has(sess.userId)) {
-        sessions.delete(tok);
-      }
-    }
+    revokeSessionsForUserIds(removed.companyUserIds);
 
     broadcastEvent('company:deleted', {
       id: removed.company.id,

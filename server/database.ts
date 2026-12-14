@@ -29,6 +29,12 @@ import type {
   SystemServiceHealthRecord,
 } from '../src/types/guardops.ts';
 
+import {
+  pruneExpiredSessions,
+  pruneRevokedSessionIds,
+  type PersistedSessionRecord,
+} from './session.ts';
+
 export interface UserCredentialRecord extends AuthUser {
   passwordHash: string;
   activationToken?: string;
@@ -58,8 +64,11 @@ export interface GuardOpsDatabase {
   smsTransactions: SmsTransactionRecord[];
   sosAlerts: SosAlertRecord[];
   moolrePayments: MoolrePaymentRecord[];
+  sessions?: Record<string, PersistedSessionRecord>;
+  revokedSessionIds?: Record<string, number>;
   platformSettings: {
     superAdminPhone: string;
+    sessionSecret?: string;
   };
   incidentSeries: {
     today: Array<{ label: string; current: number; previous: number }>;
@@ -116,8 +125,11 @@ function createInitialDatabase(): GuardOpsDatabase {
     smsTransactions: [],
     sosAlerts: [],
     moolrePayments: [],
+    sessions: {},
+    revokedSessionIds: {},
     platformSettings: {
       superAdminPhone: process.env.SUPER_ADMIN_PHONE?.trim() || '',
+      sessionSecret: crypto.randomBytes(32).toString('hex'),
     },
     incidentSeries: {
       today: [],
@@ -248,11 +260,16 @@ async function loadInitialDatabase(): Promise<GuardOpsDatabase> {
           parsed.smsTransactions ?? fallback.smsTransactions,
         sosAlerts: parsed.sosAlerts ?? fallback.sosAlerts,
         moolrePayments: parsed.moolrePayments ?? fallback.moolrePayments,
+        sessions: pruneExpiredSessions(parsed.sessions),
+        revokedSessionIds: pruneRevokedSessionIds(parsed.revokedSessionIds),
         platformSettings: {
           superAdminPhone:
             parsed.platformSettings?.superAdminPhone?.trim() ||
             process.env.SUPER_ADMIN_PHONE?.trim() ||
             '',
+          sessionSecret:
+            parsed.platformSettings?.sessionSecret ||
+            fallback.platformSettings.sessionSecret,
         },
       };
       return hydrated;

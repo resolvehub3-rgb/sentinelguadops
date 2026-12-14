@@ -230,6 +230,7 @@ export function GuardMobilePortal() {
     }
 
     if (
+      event === 'ws:reconnected' ||
       event === 'company:updated' ||
       event === 'billing:updated' ||
       event.startsWith('report:') ||

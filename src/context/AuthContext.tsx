@@ -5,6 +5,7 @@ import {
   setStoredToken,
   type SetupPasswordPayload,
 } from '../services/api';
+import { useToast } from './ToastContext';
 import type { AuthUser } from '../types/guardops';
 
 interface AuthContextValue {
@@ -25,6 +26,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const { showToast } = useToast();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -53,10 +55,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    const handleSessionExpired = (event: Event) => {
+      const detail = (event as CustomEvent<{ message?: string }>).detail;
+      setStoredToken(null);
+      setUser((prev) => {
+        if (prev) {
+          showToast({
+            title: 'Session expired',
+            description: detail?.message
+              ? `${detail.message}. Please sign in again.`
+              : 'Your session expired. Please sign in again.',
+            tone: 'error',
+          });
+        }
+        return null;
+      });
+      window.dispatchEvent(new CustomEvent('guardops:auth-changed'));
+    };
+    window.addEventListener('guardops:session-expired', handleSessionExpired);
+    return () => {
+      window.removeEventListener('guardops:session-expired', handleSessionExpired);
+    };
+  }, [showToast]);
+
   const loginWithCredentials = useCallback(async (email: string, password: string) => {
     const res = await authApi.login(email, password);
     setStoredToken(res.token);
     setUser(res.user);
+    window.dispatchEvent(new CustomEvent('guardops:auth-changed'));
     return res.user;
   }, []);
 
@@ -64,6 +91,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const res = await authApi.setupPassword(payload);
     setStoredToken(res.token);
     setUser(res.user);
+    window.dispatchEvent(new CustomEvent('guardops:auth-changed'));
     return res.user;
   }, []);
 
@@ -78,6 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await authApi.registerCompany(payload);
       setStoredToken(res.token);
       setUser(res.user);
+      window.dispatchEvent(new CustomEvent('guardops:auth-changed'));
       return res.user;
     },
     [],
@@ -91,6 +120,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setStoredToken(null);
       setUser(null);
+      window.dispatchEvent(new CustomEvent('guardops:auth-changed'));
     }
   }, []);
 

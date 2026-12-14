@@ -16,33 +16,75 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let ws: WebSocket | null = null;
     let reconnectTimer: number | null = null;
+    let pingTimer: number | null = null;
     let disposed = false;
+    let hasConnectedOnce = false;
+    let reconnectAttempts = 0;
+
+    const clearTimers = () => {
+      if (reconnectTimer) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (pingTimer) {
+        window.clearInterval(pingTimer);
+        pingTimer = null;
+      }
+    };
+
+    const emit = (event: string, payload: unknown) => {
+      for (const listener of listenersRef.current) {
+        listener(event, payload);
+      }
+    };
 
     const connect = () => {
       if (disposed) return;
+      clearTimers();
+
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const url = `${protocol}//${window.location.host}/ws`;
       ws = new WebSocket(url);
 
       ws.onopen = () => {
-        if (!disposed) setConnected(true);
+        if (disposed) return;
+        const isReconnect = hasConnectedOnce;
+        hasConnectedOnce = true;
+        reconnectAttempts = 0;
+        setConnected(true);
+
+        if (isReconnect) {
+          emit('ws:reconnected', { reconnectedAt: new Date().toISOString() });
+        }
+
+        pingTimer = window.setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            try {
+              ws.send(JSON.stringify({ type: 'ping', ts: Date.now() }));
+            } catch {
+              // ignore transient socket errors
+            }
+          }
+        }, 20_000);
       };
 
       ws.onmessage = (msg) => {
         try {
           const parsed = JSON.parse(msg.data as string) as { event: string; payload: unknown };
-          for (const listener of listenersRef.current) {
-            listener(parsed.event, parsed.payload);
-          }
+          if (parsed.event === 'ws:pong') return;
+          emit(parsed.event, parsed.payload);
         } catch {
           // ignore malformed messages
         }
       };
 
       ws.onclose = () => {
+        clearTimers();
         if (!disposed) {
           setConnected(false);
-          reconnectTimer = window.setTimeout(connect, 2500);
+          reconnectAttempts += 1;
+          const delayMs = Math.min(8000, 1500 + reconnectAttempts * 500);
+          reconnectTimer = window.setTimeout(connect, delayMs);
         }
       };
 
@@ -51,10 +93,33 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       };
     };
 
+    const handleAuthChanged = () => {
+      if (disposed) return;
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        connect();
+      } else {
+        emit('ws:reconnected', { reason: 'auth-changed' });
+      }
+    };
+
+    const handleOnline = () => {
+      if (disposed) return;
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        connect();
+      } else {
+        emit('ws:reconnected', { reason: 'online' });
+      }
+    };
+
     connect();
+    window.addEventListener('guardops:auth-changed', handleAuthChanged);
+    window.addEventListener('online', handleOnline);
+
     return () => {
       disposed = true;
-      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      clearTimers();
+      window.removeEventListener('guardops:auth-changed', handleAuthChanged);
+      window.removeEventListener('online', handleOnline);
       ws?.close();
     };
   }, []);
@@ -79,13 +144,14 @@ export function useRealtime(onEvent?: Listener): { connected: boolean } {
 
   const callbackRef = useRef<Listener | undefined>(onEvent);
   callbackRef.current = onEvent;
+  const hasListener = Boolean(onEvent);
 
   useEffect(() => {
-    if (!callbackRef.current) return;
+    if (!hasListener) return;
     return ctx.subscribe((event, payload) => {
       callbackRef.current?.(event, payload);
     });
-  }, [ctx]);
+  }, [ctx, hasListener]);
 
   return { connected: ctx.connected };
 }

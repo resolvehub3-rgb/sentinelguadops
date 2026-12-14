@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -22,7 +22,11 @@ import { Modal } from '../../components/common/Modal';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { apiRequest } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
-import { computeBillingTotals } from '../../utils/operations';
+import {
+  MONTHLY_SUBSCRIPTION_FEE_GHS,
+  computeBillingTotals,
+  validateAdminInvoiceInput,
+} from '../../utils/operations';
 import type { BillingInvoiceRecord, CompanyAccountRecord } from '../../types/guardops';
 
 interface AdminBillingInvoicesProps {
@@ -49,9 +53,26 @@ export function AdminBillingInvoices({
   const [period, setPeriod] = useState(() =>
     new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
   );
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(() =>
+    companies[0]?.monthlyFee ? String(companies[0].monthlyFee) : String(MONTHLY_SUBSCRIPTION_FEE_GHS),
+  );
   const [invoiceStatus, setInvoiceStatus] = useState<'Pending' | 'Paid'>('Pending');
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (companies.length === 0) {
+      setCompanyId('');
+      return;
+    }
+    const stillExists = companies.some((c) => c.id === companyId);
+    if (!companyId || !stillExists) {
+      const first = companies[0];
+      setCompanyId(first.id);
+      if (!amount || Number(amount) <= 0) {
+        setAmount(String(first.monthlyFee > 0 ? first.monthlyFee : MONTHLY_SUBSCRIPTION_FEE_GHS));
+      }
+    }
+  }, [companies, companyId, amount]);
 
   const totals = useMemo(() => computeBillingTotals(invoices), [invoices]);
 
@@ -100,21 +121,41 @@ export function AdminBillingInvoices({
 
   const handleGenerateInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
+    const check = validateAdminInvoiceInput({
+      companyId,
+      period,
+      amount,
+      status: invoiceStatus,
+    });
+    if (!check.valid || check.numericAmount === undefined) {
+      showToast({
+        title: 'Could not generate invoice',
+        description: check.error ?? 'Please complete all invoice fields.',
+        tone: 'error',
+      });
+      return;
+    }
+
     setSubmitting(true);
     try {
       const comp = companies.find((c) => c.id === companyId);
-      await apiRequest('/api/admin/invoices', {
+      const res = await apiRequest<{ invoice: BillingInvoiceRecord }>('/api/admin/invoices', {
         method: 'POST',
         body: JSON.stringify({
           companyId,
-          period,
-          amount: Number(amount),
+          period: period.trim(),
+          amount: check.numericAmount,
           planName: comp?.planName ?? 'Enterprise',
           status: invoiceStatus,
         }),
       });
-      showToast({ title: 'Invoice generated', tone: 'success' });
+      showToast({
+        title: `Invoice ${res.invoice.id} generated`,
+        description: `${res.invoice.companyName} · GH₵${res.invoice.amount.toLocaleString()} (${res.invoice.status})`,
+        tone: 'success',
+      });
       setCreateOpen(false);
+      setInvoiceStatus('Pending');
       await onRefresh();
     } catch (err) {
       showToast({
@@ -125,6 +166,16 @@ export function AdminBillingInvoices({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const openCreateInvoiceModal = () => {
+    const selected = companies.find((c) => c.id === companyId) ?? companies[0] ?? null;
+    if (selected) {
+      setCompanyId(selected.id);
+      const defaultFee = selected.monthlyFee > 0 ? selected.monthlyFee : MONTHLY_SUBSCRIPTION_FEE_GHS;
+      setAmount(String(defaultFee));
+    }
+    setCreateOpen(true);
   };
 
   const cardCls =
@@ -146,13 +197,7 @@ export function AdminBillingInvoices({
 
         <button
           type="button"
-          onClick={() => {
-            if (!companyId && companies[0]) {
-              setCompanyId(companies[0].id);
-              if (companies[0].monthlyFee > 0) setAmount(String(companies[0].monthlyFee));
-            }
-            setCreateOpen(true);
-          }}
+          onClick={openCreateInvoiceModal}
           className="h-10 px-4 rounded-xl bg-[#10A878] hover:bg-[#0E9369] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors"
         >
           <Plus className="w-4 h-4" />
@@ -487,11 +532,15 @@ export function AdminBillingInvoices({
                 onChange={(e) => {
                   setCompanyId(e.target.value);
                   const found = companies.find((c) => c.id === e.target.value);
-                  if (found && found.monthlyFee > 0) setAmount(String(found.monthlyFee));
+                  if (found) {
+                    setAmount(
+                      String(found.monthlyFee > 0 ? found.monthlyFee : MONTHLY_SUBSCRIPTION_FEE_GHS),
+                    );
+                  }
                 }}
                 className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#24395D] bg-slate-50 dark:bg-[#0D182D] text-slate-900 dark:text-white"
               >
-                {companies.slice(0, 20).map((c) => (
+                {companies.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.planName})
                   </option>

@@ -84,6 +84,22 @@ export async function apiRequest<T>(
     } catch {
       // ignore non-json error
     }
+
+    const isPublicAuthCall =
+      path.startsWith('/api/auth/login') ||
+      path.startsWith('/api/auth/setup-password') ||
+      path.startsWith('/api/auth/register-company') ||
+      path.startsWith('/api/auth/activation-info');
+
+    if (response.status === 401 && !isPublicAuthCall && typeof window !== 'undefined') {
+      setStoredToken(null);
+      window.dispatchEvent(
+        new CustomEvent('guardops:session-expired', {
+          detail: { message },
+        }),
+      );
+    }
+
     throw new ApiError(message, response.status, code, details);
   }
 

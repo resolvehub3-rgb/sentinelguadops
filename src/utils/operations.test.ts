@@ -962,5 +962,36 @@ test('computeNextMonthlyExpiryIso and Moolre validators behave reliably', () => 
   assert.equal(momoCheck.payerPhone, '0245550190');
 });
 
+test('validateAdminInvoiceInput and buildNextInvoiceId validate and prevent ID collisions', async () => {
+  const ops = await import('./operations');
+  assert.equal(
+    ops.validateAdminInvoiceInput({ companyId: '', period: 'Dec 2026', amount: 150 }).valid,
+    false,
+  );
+  assert.equal(
+    ops.validateAdminInvoiceInput({ companyId: 'comp-1', period: '  ', amount: 150 }).valid,
+    false,
+  );
+  assert.equal(
+    ops.validateAdminInvoiceInput({ companyId: 'comp-1', period: 'Dec 2026', amount: 0 }).valid,
+    false,
+  );
+  const ok = ops.validateAdminInvoiceInput({
+    companyId: 'comp-1',
+    period: 'Dec 2026',
+    amount: '150.5',
+    status: 'Paid',
+  });
+  assert.equal(ok.valid, true);
+  assert.equal(ok.numericAmount, 150.5);
+  assert.equal(ok.status, 'Paid');
+
+  // Even when an earlier invoice was deleted (leaving a gap), next ID never collides
+  const nextId = ops.buildNextInvoiceId(['INV-2026-1101', 'INV-2026-1103'], 2026);
+  assert.equal(nextId, 'INV-2026-1104');
+  assert.equal(ops.buildNextInvoiceId([], 2026), 'INV-2026-1101');
+});
+
+
 
 
