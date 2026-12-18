@@ -18,6 +18,7 @@ import {
 import {
   COMPLETE_PLAN_INCLUDES,
   CORE_FEATURES,
+  FAQ_ITEMS,
   HOW_IT_WORKS_STEPS,
   PORTAL_SHOWCASE_ITEMS,
   WHY_CHOOSE_ITEMS,
@@ -27,7 +28,23 @@ import { usePageMeta } from '../../utils/seo';
 export function HomePage() {
   usePageMeta(
     'Sentinel GuardOps — Security Operations Platform',
-    'Manage your security workforce, monitor field operations, track attendance, receive incident reports, and maintain accountability across all your security locations with Sentinel GuardOps.',
+    'Manage security guards, verify shift attendance, log digital occurrence books, and monitor live operations across sites with Sentinel GuardOps.',
+    {
+      canonicalPath: '/',
+      keywords:
+        'security operations platform, guard management software, guard attendance tracking, digital occurrence book, live guard GPS, Sentinel GuardOps, Samley Technologies',
+      structuredData: {
+        '@type': 'FAQPage',
+        mainEntity: FAQ_ITEMS.map((item) => ({
+          '@type': 'Question',
+          name: item.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: item.answer,
+          },
+        })),
+      },
+    },
   );
 
   const [activePortalId, setActivePortalId] = useState<'company' | 'supervisor' | 'guard'>(

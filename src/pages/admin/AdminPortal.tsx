@@ -42,6 +42,7 @@ import { useToast } from '../../context/ToastContext';
 import { AdminMaintenanceSettings } from './AdminMaintenanceSettings';
 import { AdminSubscriptionsView } from './AdminSubscriptionsView';
 import { AdminBillingInvoices } from './AdminBillingInvoices';
+import { usePageMeta } from '../../utils/seo';
 import type {
   ActivityEvent,
   AuditLogRecord,
@@ -86,6 +87,11 @@ interface AdminOverviewPayload {
 }
 
 export function AdminPortal() {
+  usePageMeta(
+    'Super-Admin Console | Sentinel GuardOps',
+    'Private Sentinel GuardOps platform administration portal.',
+    { noIndex: true },
+  );
   const { showToast } = useToast();
   const [activeRoute, setActiveRoute] = useState('dashboard');
   const [data, setData] = useState<AdminOverviewPayload | null>(null);

@@ -21,6 +21,7 @@ export function LoginPage() {
   usePageMeta(
     'Sign In | Sentinel GuardOps',
     'Sign in to your Sentinel GuardOps Company, Supervisor, Guard, or Platform Admin portal.',
+    { noIndex: true },
   );
   const { loginWithCredentials } = useAuth();
   const { theme, toggleTheme } = useTheme();

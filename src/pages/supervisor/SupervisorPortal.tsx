@@ -36,6 +36,7 @@ import { apiRequest } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useRealtime } from '../../context/RealtimeContext';
 import { useToast } from '../../context/ToastContext';
+import { usePageMeta } from '../../utils/seo';
 import type {
   AnnouncementRecord,
   AttendanceRecord,
@@ -66,6 +67,11 @@ interface SupervisorOverviewPayload {
 }
 
 export function SupervisorPortal() {
+  usePageMeta(
+    'Supervisor Command Portal | Sentinel GuardOps',
+    'Private security supervisor operations console.',
+    { noIndex: true },
+  );
   const { logout } = useAuth();
   const { showToast } = useToast();
   const [activeRoute, setActiveRoute] = useState('dashboard');

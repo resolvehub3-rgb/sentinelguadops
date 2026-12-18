@@ -194,6 +194,88 @@ function formatSupabaseError(err: unknown): string {
   return String(err);
 }
 
+function hydrateDatabasePayload(
+  parsed: Partial<GuardOpsDatabase>,
+  fallback: GuardOpsDatabase,
+): GuardOpsDatabase {
+  const cleanAvatar = (val: string | undefined) =>
+    val && val.startsWith('/src/assets/images/avatar_') ? '' : (val ?? '');
+
+  return {
+    ...fallback,
+    ...parsed,
+    users: (parsed.users ?? fallback.users).map((u) => ({
+      ...u,
+      avatar: u.avatar ? cleanAvatar(u.avatar) : u.avatar,
+    })),
+    supervisors: (parsed.supervisors ?? []).map((s) => ({
+      ...s,
+      avatar: cleanAvatar(s.avatar),
+    })),
+    guards: (parsed.guards ?? []).map((g) => ({
+      ...g,
+      avatar: cleanAvatar(g.avatar),
+    })),
+    shiftReports: (parsed.shiftReports ?? []).map((r) => ({
+      ...r,
+      guardAvatar: cleanAvatar(r.guardAvatar),
+    })),
+    auditLogs: (parsed.auditLogs ?? []).map((a) => ({
+      ...a,
+      ipAddress: a.ipAddress === '10.24.18.9' ? 'recorded' : a.ipAddress,
+    })),
+    maintenance: parsed.maintenance
+      ? {
+          ...fallback.maintenance,
+          ...parsed.maintenance,
+          affectedScopes: {
+            ...fallback.maintenance.affectedScopes,
+            ...(parsed.maintenance.affectedScopes ?? {}),
+          },
+        }
+      : fallback.maintenance,
+    maintenanceHistory:
+      parsed.maintenanceHistory ?? fallback.maintenanceHistory,
+    smsTransactions:
+      parsed.smsTransactions ?? fallback.smsTransactions,
+    sosAlerts: parsed.sosAlerts ?? fallback.sosAlerts,
+    moolrePayments: parsed.moolrePayments ?? fallback.moolrePayments,
+    sessions: pruneExpiredSessions(parsed.sessions),
+    revokedSessionIds: pruneRevokedSessionIds(parsed.revokedSessionIds),
+    platformSettings: {
+      superAdminPhone:
+        parsed.platformSettings?.superAdminPhone?.trim() ||
+        process.env.SUPER_ADMIN_PHONE?.trim() ||
+        '',
+      sessionSecret:
+        parsed.platformSettings?.sessionSecret ||
+        fallback.platformSettings.sessionSecret,
+    },
+  };
+}
+
+async function fetchRemoteDatabaseState(): Promise<GuardOpsDatabase | null> {
+  if (!supabase) return null;
+  const fallback = createInitialDatabase();
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    setTimeout(() => reject(new Error('Supabase connection timed out')), 3000);
+  });
+
+  const { data, error } = await Promise.race([
+    supabase
+      .from('guardops_state')
+      .select('data')
+      .eq('id', 'main')
+      .maybeSingle(),
+    timeoutPromise,
+  ]);
+
+  if (error) throw error;
+  if (!data?.data) return null;
+
+  return hydrateDatabasePayload(data.data as Partial<GuardOpsDatabase>, fallback);
+}
+
 async function loadInitialDatabase(): Promise<GuardOpsDatabase> {
   const fallback = createInitialDatabase();
   if (!supabase) {
@@ -202,78 +284,14 @@ async function loadInitialDatabase(): Promise<GuardOpsDatabase> {
   }
 
   try {
+    const remote = await fetchRemoteDatabaseState();
+    if (remote) {
+      return remote;
+    }
+
     const timeoutPromise = new Promise<never>((_, reject) => {
       setTimeout(() => reject(new Error('Supabase connection timed out')), 3000);
     });
-
-    const { data, error } = await Promise.race([
-      supabase
-        .from('guardops_state')
-        .select('data')
-        .eq('id', 'main')
-        .maybeSingle(),
-      timeoutPromise,
-    ]);
-
-    if (error) throw error;
-
-    if (data?.data) {
-      const parsed = data.data as Partial<GuardOpsDatabase>;
-      const cleanAvatar = (val: string | undefined) =>
-        val && val.startsWith('/src/assets/images/avatar_') ? '' : (val ?? '');
-      const hydrated: GuardOpsDatabase = {
-        ...fallback,
-        ...parsed,
-        users: (parsed.users ?? fallback.users).map((u) => ({
-          ...u,
-          avatar: u.avatar ? cleanAvatar(u.avatar) : u.avatar,
-        })),
-        supervisors: (parsed.supervisors ?? []).map((s) => ({
-          ...s,
-          avatar: cleanAvatar(s.avatar),
-        })),
-        guards: (parsed.guards ?? []).map((g) => ({
-          ...g,
-          avatar: cleanAvatar(g.avatar),
-        })),
-        shiftReports: (parsed.shiftReports ?? []).map((r) => ({
-          ...r,
-          guardAvatar: cleanAvatar(r.guardAvatar),
-        })),
-        auditLogs: (parsed.auditLogs ?? []).map((a) => ({
-          ...a,
-          ipAddress: a.ipAddress === '10.24.18.9' ? 'recorded' : a.ipAddress,
-        })),
-        maintenance: parsed.maintenance
-          ? {
-              ...fallback.maintenance,
-              ...parsed.maintenance,
-              affectedScopes: {
-                ...fallback.maintenance.affectedScopes,
-                ...(parsed.maintenance.affectedScopes ?? {}),
-              },
-            }
-          : fallback.maintenance,
-        maintenanceHistory:
-          parsed.maintenanceHistory ?? fallback.maintenanceHistory,
-        smsTransactions:
-          parsed.smsTransactions ?? fallback.smsTransactions,
-        sosAlerts: parsed.sosAlerts ?? fallback.sosAlerts,
-        moolrePayments: parsed.moolrePayments ?? fallback.moolrePayments,
-        sessions: pruneExpiredSessions(parsed.sessions),
-        revokedSessionIds: pruneRevokedSessionIds(parsed.revokedSessionIds),
-        platformSettings: {
-          superAdminPhone:
-            parsed.platformSettings?.superAdminPhone?.trim() ||
-            process.env.SUPER_ADMIN_PHONE?.trim() ||
-            '',
-          sessionSecret:
-            parsed.platformSettings?.sessionSecret ||
-            fallback.platformSettings.sessionSecret,
-        },
-      };
-      return hydrated;
-    }
 
     // Seed the remote database with the initial super-admin state.
     const { error: insertError } = await Promise.race([
@@ -298,6 +316,10 @@ async function loadInitialDatabase(): Promise<GuardOpsDatabase> {
 class DatabaseStore {
   private data: GuardOpsDatabase;
   private initialized = false;
+  private initPromise: Promise<void> | null = null;
+  private saveChain: Promise<void> = Promise.resolve();
+  private hasPendingSave = false;
+  private lastSyncedAt = 0;
 
   constructor(initial: GuardOpsDatabase) {
     this.data = initial;
@@ -305,8 +327,41 @@ class DatabaseStore {
 
   public async init(): Promise<void> {
     if (this.initialized) return;
-    this.initialized = true;
-    this.data = await loadInitialDatabase();
+    if (!this.initPromise) {
+      this.initPromise = loadInitialDatabase()
+        .then((loaded) => {
+          this.data = loaded;
+          this.initialized = true;
+          this.lastSyncedAt = Date.now();
+        })
+        .catch((err) => {
+          this.initPromise = null;
+          throw err;
+        });
+    }
+    await this.initPromise;
+  }
+
+  public async syncIfStale(maxAgeMs = 1500): Promise<boolean> {
+    if (!supabase || this.hasPendingSave || Date.now() - this.lastSyncedAt < maxAgeMs) {
+      return false;
+    }
+    try {
+      const remote = await fetchRemoteDatabaseState();
+      if (remote) {
+        this.data = remote;
+        supabaseAvailable = true;
+        this.lastSyncedAt = Date.now();
+        return true;
+      }
+    } catch (err) {
+      console.warn('Supabase refresh skipped:', formatSupabaseError(err));
+    }
+    return false;
+  }
+
+  public async flush(): Promise<void> {
+    await this.saveChain;
   }
 
   public read(): GuardOpsDatabase {
@@ -321,28 +376,36 @@ class DatabaseStore {
 
   private save(snapshot: GuardOpsDatabase): void {
     if (!supabase || !supabaseAvailable) return;
-    void Promise.resolve(
-      supabase
-        .from('guardops_state')
-        .upsert({ id: 'main', data: snapshot, updated_at: new Date().toISOString() }),
-    ).then(
-      ({ error }) => {
+    this.hasPendingSave = true;
+    const op = this.saveChain
+      .catch(() => undefined)
+      .then(async () => {
+        if (!supabase) return;
+        const { error } = await supabase
+          .from('guardops_state')
+          .upsert({ id: 'main', data: snapshot, updated_at: new Date().toISOString() });
         if (error) {
-          supabaseAvailable = false;
           console.warn(
-            'Supabase persistence disabled, using in-memory state:',
+            'Supabase persistence write warning:',
             formatSupabaseError(error),
           );
+        } else {
+          supabaseAvailable = true;
+          this.lastSyncedAt = Date.now();
         }
-      },
-      (err) => {
-        supabaseAvailable = false;
+      })
+      .catch((err) => {
         console.warn(
-          'Supabase persistence disabled, using in-memory state:',
+          'Supabase persistence write warning:',
           formatSupabaseError(err),
         );
-      },
-    );
+      })
+      .finally(() => {
+        if (this.saveChain === op) {
+          this.hasPendingSave = false;
+        }
+      });
+    this.saveChain = op;
   }
 
   public sanitizeUser(user: UserCredentialRecord): AuthUser {

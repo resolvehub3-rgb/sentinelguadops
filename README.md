@@ -74,10 +74,28 @@ In Google Cloud Console:
 
 3. Open `http://localhost:3000`.
 
+## Deploying on Vercel (Dashboard / Git Integration — No CLI)
+
+1. Push your repository to **GitHub**, **GitLab**, or **Bitbucket**.
+2. In the **Vercel Dashboard**, click **Add New → Project** and import your repository.
+3. Leave the build settings at their defaults (auto-configured by `vercel.json`):
+   - **Build Command**: `npm run build`
+   - **Output Directory**: `dist`
+4. Open **Project Settings → Environment Variables** and add your production variables:
+   - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (required for persistent storage across serverless invocations)
+   - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+   - `SESSION_SECRET` (required for stateless signed sessions across serverless instances)
+   - `APP_URL` (your production `https://...` Vercel/custom domain for canonical SEO & SMS links)
+   - `VITE_GOOGLE_MAPS_API_KEY`, `GOOGLE_MAPS_API_KEY`
+   - `SASUSYNC_API_KEY`, `SASUSYNC_SENDER_ID`, `SASUSYNC_MODE`, `SASUSYNC_BASE_URL`
+   - `MOOLRE_BASE_URL`, `MOOLRE_API_USER`, `MOOLRE_API_PUBKEY`, `MOOLRE_API_KEY`, `MOOLRE_ACCOUNT_NUMBER`, `MOOLRE_WEBHOOK_SECRET`, `SUPER_ADMIN_PHONE`
+5. Click **Deploy**. On Vercel serverless functions, live data sync automatically uses resilient polling fallback while local/Node deployments use WebSockets (`/ws`).
+
 ## Scripts
 
 - `npm run dev` — Start full-stack dev server on port 3000
-- `npm run build` — Build frontend assets to `dist/`
+- `npm run build` — Build frontend assets (`dist/`) and Vercel serverless API bundle (`dist-server/index.mjs`)
 - `npm start` — Run production server (`node server.ts`)
 - `npm run lint` — Type-check TypeScript (`tsc --noEmit`)
-- `npx --yes tsx --test src/utils/operations.test.ts` — Run unit tests
+- `npx --yes tsx --test src/utils/operations.test.ts server/session.test.ts server/seo.test.ts` — Run unit tests
+

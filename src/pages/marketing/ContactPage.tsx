@@ -9,7 +9,20 @@ import { usePageMeta } from '../../utils/seo';
 export function ContactPage() {
   usePageMeta(
     'Contact Us | Sentinel GuardOps',
-    'Get in touch with the Sentinel GuardOps team about onboarding your private security company, platform features, or subscription questions.',
+    'Contact the Sentinel GuardOps team for security company onboarding, platform demonstrations, live deployment setup, or billing support.',
+    {
+      canonicalPath: '/contact',
+      keywords:
+        'contact Sentinel GuardOps, Samley Technologies support, security software onboarding Ghana',
+      breadcrumbs: [
+        { name: 'Home', path: '/' },
+        { name: 'Contact', path: '/contact' },
+      ],
+      structuredData: {
+        '@type': 'ContactPage',
+        name: 'Contact Sentinel GuardOps',
+      },
+    },
   );
 
   const [fullName, setFullName] = useState('');

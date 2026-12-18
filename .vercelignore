@@ -1,0 +1,5 @@
+.aistudio
+.playwright-cli
+verify_*.png
+verify_*.yml
+**/*.test.ts

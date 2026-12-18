@@ -5,13 +5,47 @@ import { MarketingLayout } from '../../components/marketing/MarketingLayout';
 import { FaqSection } from '../../components/marketing/FaqSection';
 import { FinalCtaSection } from '../../components/marketing/FinalCtaSection';
 import { ScrollParallax, ScrollReveal } from '../../components/common/ScrollMotion';
-import { COMPLETE_PLAN_INCLUDES } from '../../data/marketingContent';
+import { COMPLETE_PLAN_INCLUDES, FAQ_ITEMS } from '../../data/marketingContent';
 import { usePageMeta } from '../../utils/seo';
 
 export function PricingPage() {
   usePageMeta(
     'Pricing — GH₵150 / month | Sentinel GuardOps',
-    'Simple, transparent subscription pricing for private security companies. One flat GH₵150 monthly rate covers your entire security company operations platform.',
+    'Transparent subscription pricing for private security companies. One flat GH₵150 monthly rate covers management, supervisor, and guard operations.',
+    {
+      canonicalPath: '/pricing',
+      keywords:
+        'security software pricing Ghana, guard management subscription, flat monthly security operations pricing, GH₵150',
+      breadcrumbs: [
+        { name: 'Home', path: '/' },
+        { name: 'Pricing', path: '/pricing' },
+      ],
+      structuredData: [
+        {
+          '@type': 'SoftwareApplication',
+          name: 'Sentinel GuardOps Complete Plan',
+          applicationCategory: 'BusinessApplication',
+          operatingSystem: 'Web, iOS, Android',
+          offers: {
+            '@type': 'Offer',
+            price: '150',
+            priceCurrency: 'GHS',
+            availability: 'https://schema.org/InStock',
+          },
+        },
+        {
+          '@type': 'FAQPage',
+          mainEntity: FAQ_ITEMS.slice(4).map((item) => ({
+            '@type': 'Question',
+            name: item.question,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: item.answer,
+            },
+          })),
+        },
+      ],
+    },
   );
 
   return (

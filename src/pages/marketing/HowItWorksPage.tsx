@@ -10,7 +10,28 @@ import { usePageMeta } from '../../utils/seo';
 export function HowItWorksPage() {
   usePageMeta(
     'How It Works | Sentinel GuardOps',
-    'See how security companies register, configure client sites and guards, capture live field occurrence logs, and verify shift reports in Sentinel GuardOps.',
+    'See how private security companies register, set up client sites and guards, capture live field logs, and verify shift reports in four steps.',
+    {
+      canonicalPath: '/how-it-works',
+      keywords:
+        'security company workflow, guard deployment onboarding, shift verification process, field patrol reporting',
+      breadcrumbs: [
+        { name: 'Home', path: '/' },
+        { name: 'How It Works', path: '/how-it-works' },
+      ],
+      structuredData: {
+        '@type': 'HowTo',
+        name: 'How to Run Security Operations with Sentinel GuardOps',
+        description:
+          'Four structured steps connecting company management, field supervisors, and security guards.',
+        step: HOW_IT_WORKS_STEPS.map((step, idx) => ({
+          '@type': 'HowToStep',
+          position: idx + 1,
+          name: step.title,
+          text: step.summary,
+        })),
+      },
+    },
   );
 
   return (

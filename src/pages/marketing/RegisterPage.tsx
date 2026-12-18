@@ -11,7 +11,20 @@ import { usePageMeta } from '../../utils/seo';
 export function RegisterPage() {
   usePageMeta(
     'Register Your Security Company | Sentinel GuardOps',
-    'Create your Sentinel GuardOps security company account and begin organizing guards, supervisors, locations, and shift reports at GH₵150/month.',
+    'Create your Sentinel GuardOps company workspace to organize guards, supervisors, client sites, and verified shift reports for GH₵150 per month.',
+    {
+      canonicalPath: '/register',
+      keywords:
+        'register security company, guard management trial, security operations signup, Sentinel GuardOps registration',
+      breadcrumbs: [
+        { name: 'Home', path: '/' },
+        { name: 'Register Company', path: '/register' },
+      ],
+      structuredData: {
+        '@type': 'WebPage',
+        name: 'Register Your Security Company — Sentinel GuardOps',
+      },
+    },
   );
 
   const { registerCompany } = useAuth();

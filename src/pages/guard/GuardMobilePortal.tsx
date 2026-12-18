@@ -40,6 +40,7 @@ import {
   validateOccurrenceInput,
   validateShiftCloseInput,
 } from '../../utils/operations';
+import { usePageMeta } from '../../utils/seo';
 import type {
   AuthUser,
   CompanyAccessEvaluation,
@@ -94,6 +95,11 @@ const INCIDENT_TYPES = [
 const SEVERITIES: IncidentSeverity[] = ['Low', 'Medium', 'High', 'Critical'];
 
 export function GuardMobilePortal() {
+  usePageMeta(
+    'Security Guard Portal | Sentinel GuardOps',
+    'Private mobile duty portal for field security guards.',
+    { noIndex: true },
+  );
   const { logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { showToast } = useToast();

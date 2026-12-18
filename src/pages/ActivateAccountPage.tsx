@@ -25,6 +25,7 @@ export function ActivateAccountPage() {
   usePageMeta(
     'Accept Invite & Create Password | Sentinel GuardOps',
     'Open your private Sentinel GuardOps invite link to create your Guard or Supervisor password.',
+    { noIndex: true },
   );
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();

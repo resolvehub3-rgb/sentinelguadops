@@ -60,6 +60,7 @@ import {
   shouldSoundSosSiren,
   sortSosAlertsByUrgency,
 } from '../../utils/operations';
+import { usePageMeta } from '../../utils/seo';
 import type {
   ActivityEvent,
   AnnouncementRecord,
@@ -140,6 +141,11 @@ function describeSmsOutcome(dispatches: SmsTransactionRecord[]): string {
 }
 
 export function CompanyPortal() {
+  usePageMeta(
+    'Company Operations Portal | Sentinel GuardOps',
+    'Private security company operations management console.',
+    { noIndex: true },
+  );
   const { showToast } = useToast();
   const location = useLocation();
   const initialVerifyRef = useMemo(

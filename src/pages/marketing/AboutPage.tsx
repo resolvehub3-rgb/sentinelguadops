@@ -34,8 +34,23 @@ const ABOUT_PILLARS = [
 
 export function AboutPage() {
   usePageMeta(
-    'About Us | Sentinel GuardOps by Samley Technologies',
-    'Learn about Sentinel GuardOps, developed by Samley Technologies to modernize workforce coordination, reporting, and accountability for private security companies.',
+    'About Us | Sentinel GuardOps by Samley',
+    'Learn how Samley Technologies built Sentinel GuardOps to modernize guard coordination, incident accountability, and site oversight for security firms.',
+    {
+      canonicalPath: '/about',
+      keywords:
+        'Samley Technologies, Sentinel GuardOps about, private security software Ghana, security workforce management',
+      breadcrumbs: [
+        { name: 'Home', path: '/' },
+        { name: 'About Us', path: '/about' },
+      ],
+      structuredData: {
+        '@type': 'AboutPage',
+        name: 'About Sentinel GuardOps',
+        description:
+          'Security operations management platform developed by Samley Technologies for private security companies.',
+      },
+    },
   );
 
   return (

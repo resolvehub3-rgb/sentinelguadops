@@ -17,9 +17,12 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     let ws: WebSocket | null = null;
     let reconnectTimer: number | null = null;
     let pingTimer: number | null = null;
+    let pollTimer: number | null = null;
     let disposed = false;
     let hasConnectedOnce = false;
     let reconnectAttempts = 0;
+    let initialFailures = 0;
+    let pollingMode = false;
 
     const clearTimers = () => {
       if (reconnectTimer) {
@@ -30,6 +33,10 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         window.clearInterval(pingTimer);
         pingTimer = null;
       }
+      if (pollTimer) {
+        window.clearInterval(pollTimer);
+        pollTimer = null;
+      }
     };
 
     const emit = (event: string, payload: unknown) => {
@@ -38,18 +45,34 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
+    const startPollingFallback = () => {
+      if (disposed || pollTimer) return;
+      pollingMode = true;
+      setConnected(false);
+      pollTimer = window.setInterval(() => {
+        if (disposed || document.visibilityState !== 'visible') return;
+        emit('ws:reconnected', { reason: 'polling-sync' });
+      }, 15_000);
+    };
+
     const connect = () => {
-      if (disposed) return;
+      if (disposed || pollingMode) return;
       clearTimers();
 
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const url = `${protocol}//${window.location.host}/ws`;
-      ws = new WebSocket(url);
+      try {
+        ws = new WebSocket(url);
+      } catch {
+        startPollingFallback();
+        return;
+      }
 
       ws.onopen = () => {
         if (disposed) return;
         const isReconnect = hasConnectedOnce;
         hasConnectedOnce = true;
+        initialFailures = 0;
         reconnectAttempts = 0;
         setConnected(true);
 
@@ -79,13 +102,24 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       };
 
       ws.onclose = () => {
-        clearTimers();
-        if (!disposed) {
-          setConnected(false);
-          reconnectAttempts += 1;
-          const delayMs = Math.min(8000, 1500 + reconnectAttempts * 500);
-          reconnectTimer = window.setTimeout(connect, delayMs);
+        if (pingTimer) {
+          window.clearInterval(pingTimer);
+          pingTimer = null;
         }
+        if (disposed) return;
+        setConnected(false);
+
+        if (!hasConnectedOnce) {
+          initialFailures += 1;
+          if (initialFailures >= 2) {
+            startPollingFallback();
+            return;
+          }
+        }
+
+        reconnectAttempts += 1;
+        const delayMs = Math.min(8000, 1500 + reconnectAttempts * 500);
+        reconnectTimer = window.setTimeout(connect, delayMs);
       };
 
       ws.onerror = () => {
@@ -95,6 +129,10 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
 
     const handleAuthChanged = () => {
       if (disposed) return;
+      if (pollingMode) {
+        emit('ws:reconnected', { reason: 'auth-changed' });
+        return;
+      }
       if (!ws || ws.readyState !== WebSocket.OPEN) {
         connect();
       } else {
@@ -104,6 +142,10 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
 
     const handleOnline = () => {
       if (disposed) return;
+      if (pollingMode) {
+        emit('ws:reconnected', { reason: 'online' });
+        return;
+      }
       if (!ws || ws.readyState !== WebSocket.OPEN) {
         connect();
       } else {

@@ -1,11 +1,17 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import { WebSocketServer, WebSocket } from 'ws';
-import { createServer as createViteServer } from 'vite';
 import { dbStore, hashPassword } from './server/database.ts';
+import {
+  generateRobotsTxt,
+  generateSitemapXml,
+  injectSeoIntoHtml,
+  resolveSiteOrigin,
+} from './server/seo.ts';
 import {
   SESSION_TTL_MS,
   createSignedSessionToken,
@@ -438,7 +444,53 @@ interface RawBodyRequest extends Request {
   rawBody?: Buffer;
 }
 
-async function startServer(): Promise<void> {
+function resolveEnvBaseUrl(): string {
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, '');
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.replace(/^https?:\/\//, '').replace(/\/$/, '')}`;
+  }
+  if (process.env.VERCEL_URL) {
+    return `https://${process.env.VERCEL_URL.replace(/^https?:\/\//, '').replace(/\/$/, '')}`;
+  }
+  return '';
+}
+
+async function resolveProdHtmlTemplate(): Promise<string> {
+  const candidates = [
+    path.resolve(process.cwd(), 'dist', 'index.html'),
+    path.resolve(process.cwd(), 'index.html'),
+  ];
+  for (const candidate of candidates) {
+    try {
+      const content = await fs.readFile(candidate, 'utf8');
+      if (content && content.includes('<html')) {
+        return content;
+      }
+    } catch {
+      // try next HTML template candidate
+    }
+  }
+  return '<!doctype html><html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Sentinel GuardOps — Security Operations Platform</title></head><body><div id="root"></div></body></html>';
+}
+
+export interface CreateConfiguredAppOptions {
+  enableViteDev?: boolean;
+  onBroadcast?: (event: string, payload: unknown) => void;
+}
+
+export async function createConfiguredApp(
+  options: CreateConfiguredAppOptions = {},
+): Promise<{
+  app: express.Express;
+  runRenewalReminderSweep: (req?: Request) => Promise<{
+    checkedCount: number;
+    remindedCompanyIds: string[];
+    dispatches: SmsTransactionRecord[];
+  }>;
+}> {
+  const isVercel = Boolean(process.env.VERCEL);
+  const enableViteDev = options.enableViteDev ?? !isVercel;
+
   await dbStore.init();
   hydrateSessionsFromStore();
   const app = express();
@@ -452,16 +504,45 @@ async function startServer(): Promise<void> {
     }),
   );
 
-  const server = http.createServer(app);
-  const wss = new WebSocketServer({ server, path: '/ws' });
+  if (isVercel) {
+    app.use('/api', async (req, res, next) => {
+      try {
+        const synced = await dbStore.syncIfStale();
+        if (synced) hydrateSessionsFromStore();
+      } catch (err) {
+        console.warn('Supabase pre-request sync skipped:', err);
+      }
+
+      if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
+        const origJson = res.json.bind(res);
+        const origSend = res.send.bind(res);
+        let flushed = false;
+        const ensureFlushed = async () => {
+          if (!flushed) {
+            flushed = true;
+            await dbStore.flush().catch((err) => {
+              console.warn('Supabase post-mutation flush warning:', err);
+            });
+          }
+        };
+
+        res.json = ((body?: unknown) => {
+          void ensureFlushed().then(() => origJson(body));
+          return res;
+        }) as typeof res.json;
+
+        res.send = ((body?: unknown) => {
+          void ensureFlushed().then(() => origSend(body));
+          return res;
+        }) as typeof res.send;
+      }
+
+      next();
+    });
+  }
 
   function broadcastEvent(event: string, payload: unknown): void {
-    const message = JSON.stringify({ event, payload, timestamp: new Date().toISOString() });
-    for (const client of wss.clients) {
-      if (client.readyState === WebSocket.OPEN) {
-        client.send(message);
-      }
-    }
+    options.onBroadcast?.(event, payload);
   }
 
   function generateActivationToken(): string {
@@ -482,9 +563,9 @@ async function startServer(): Promise<void> {
   function resolveAppBaseUrl(req: Request): string {
     if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, '');
     const host = req.get('host');
-    const proto = req.headers['x-forwarded-proto'] ? String(req.headers['x-forwarded-proto']).split(',')[0] : req.protocol;
+    const proto = req.headers['x-forwarded-proto'] ? String(req.headers['x-forwarded-proto']).split(',')[0].trim() : req.protocol;
     if (host) return `${proto || 'https'}://${host}`;
-    return '';
+    return resolveEnvBaseUrl();
   }
 
   function resolveAppLoginUrl(req: Request): string {
@@ -910,7 +991,7 @@ async function startServer(): Promise<void> {
     const eligible = db.companies.filter((c) => isCompanyEligibleForRenewalReminder(c, nowMs));
     const remindedCompanyIds: string[] = [];
     const dispatches: SmsTransactionRecord[] = [];
-    const base = req ? resolveAppBaseUrl(req) : (process.env.APP_URL || '').replace(/\/$/, '');
+    const base = req ? resolveAppBaseUrl(req) : resolveEnvBaseUrl();
     const billingUrl = base ? `${base}/company/subscription` : '/company/subscription';
 
     for (const comp of eligible) {
@@ -964,48 +1045,7 @@ async function startServer(): Promise<void> {
     };
   }
 
-  interface LiveWebSocket extends WebSocket {
-    isAlive?: boolean;
-  }
 
-  wss.on('connection', (ws: LiveWebSocket) => {
-    ws.isAlive = true;
-    ws.on('pong', () => {
-      ws.isAlive = true;
-    });
-    ws.on('message', (raw) => {
-      ws.isAlive = true;
-      try {
-        const msg = JSON.parse(String(raw)) as { type?: string };
-        if (msg?.type === 'ping' && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ event: 'ws:pong', payload: { ts: Date.now() }, timestamp: new Date().toISOString() }));
-        }
-      } catch {
-        // ignore non-json frames
-      }
-    });
-    ws.send(JSON.stringify({ event: 'ws:connected', payload: { status: 'connected' }, timestamp: new Date().toISOString() }));
-  });
-
-  const wsHeartbeatTimer = setInterval(() => {
-    for (const client of wss.clients) {
-      const sock = client as LiveWebSocket;
-      if (sock.isAlive === false) {
-        sock.terminate();
-        continue;
-      }
-      sock.isAlive = false;
-      try {
-        sock.ping();
-      } catch {
-        sock.terminate();
-      }
-    }
-  }, 25_000);
-
-  wss.on('close', () => {
-    clearInterval(wsHeartbeatTimer);
-  });
 
   // Health Check & Platform Maintenance State
   app.get('/api/health', (_req, res) => {
@@ -4763,23 +4803,208 @@ async function startServer(): Promise<void> {
     res.json({ ticket: updated });
   });
 
-  // Vite Dev Middleware or Static Production Serve
-  if (process.env.NODE_ENV !== 'production') {
+  // Scheduled / Cron Renewal Reminder Endpoint (supports Vercel Cron via CRON_SECRET)
+  app.get('/api/cron/renewal-reminders', async (req, res) => {
+    const cronSecret = process.env.CRON_SECRET?.trim();
+    if (cronSecret) {
+      const authHeader = req.headers.authorization || '';
+      if (authHeader !== `Bearer ${cronSecret}`) {
+        res.status(401).json({ error: 'Unauthorized cron invocation' });
+        return;
+      }
+    } else {
+      const token = getTokenFromRequest(req);
+      const session = token ? resolveActiveSession(token) : null;
+      const user = session ? dbStore.findUserById(session.userId) : null;
+      if (!user || user.role !== 'admin') {
+        res.status(401).json({ error: 'Configure CRON_SECRET or authenticate as Super Admin' });
+        return;
+      }
+    }
+    const result = await runRenewalReminderSweep(req);
+    await dbStore.flush().catch(() => undefined);
+    res.json(result);
+  });
+
+  // Unmatched API routes always return JSON 404 rather than SPA HTML
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'API route not found' });
+  });
+
+  // Crawl & Search Engine Directives
+  app.get('/robots.txt', (req, res) => {
+    const origin = resolveSiteOrigin({
+      appUrlEnv: process.env.APP_URL,
+      protocol: req.headers['x-forwarded-proto']
+        ? String(req.headers['x-forwarded-proto']).split(',')[0].trim()
+        : req.protocol,
+      host: req.get('host'),
+    });
+    res.type('text/plain; charset=utf-8').send(generateRobotsTxt(origin));
+  });
+
+  app.get('/sitemap.xml', (req, res) => {
+    const origin = resolveSiteOrigin({
+      appUrlEnv: process.env.APP_URL,
+      protocol: req.headers['x-forwarded-proto']
+        ? String(req.headers['x-forwarded-proto']).split(',')[0].trim()
+        : req.protocol,
+      host: req.get('host'),
+    });
+    res.type('application/xml; charset=utf-8').send(generateSitemapXml(origin));
+  });
+
+  // Vite Dev Middleware (local Node dev only) or Static Production Serve
+  if (!isVercel && enableViteDev && process.env.NODE_ENV !== 'production') {
+    const vitePkg = 'vite';
+    const { createServer: createViteServer } = (await import(
+      /* @vite-ignore */ vitePkg
+    )) as typeof import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
+
+    app.get('*', async (req, res, next) => {
+      const accept = req.headers.accept || '';
+      const pathname = req.path || '/';
+      const isHtmlNavigation =
+        accept.includes('text/html') &&
+        !pathname.includes('.') &&
+        !pathname.startsWith('/api/') &&
+        !pathname.startsWith('/ws') &&
+        !pathname.startsWith('/@') &&
+        !pathname.startsWith('/src/') &&
+        !pathname.startsWith('/node_modules/') &&
+        !pathname.startsWith('/assets/');
+
+      if (!isHtmlNavigation) {
+        next();
+        return;
+      }
+
+      try {
+        const rawHtml = await fs.readFile(path.resolve(process.cwd(), 'index.html'), 'utf8');
+        const origin = resolveSiteOrigin({
+          appUrlEnv: process.env.APP_URL,
+          protocol: req.headers['x-forwarded-proto']
+            ? String(req.headers['x-forwarded-proto']).split(',')[0].trim()
+            : req.protocol,
+          host: req.get('host'),
+        });
+        const seoHtml = injectSeoIntoHtml(rawHtml, { pathname, origin });
+        const transformed = await vite.transformIndexHtml(req.originalUrl, seoHtml);
+        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(transformed);
+      } catch (err) {
+        vite.ssrFixStacktrace(err as Error);
+        next(err);
+      }
+    });
+
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    const distTemplate = await resolveProdHtmlTemplate();
+    app.use(express.static(distDir, { index: false }));
+    app.get('*', (req, res) => {
+      const origin = resolveSiteOrigin({
+        appUrlEnv: process.env.APP_URL,
+        protocol: req.headers['x-forwarded-proto']
+          ? String(req.headers['x-forwarded-proto']).split(',')[0].trim()
+          : req.protocol,
+        host: req.get('host'),
+      });
+      const seoHtml = injectSeoIntoHtml(distTemplate, {
+        pathname: req.path || '/',
+        origin,
+      });
+      res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(seoHtml);
     });
   }
 
-  server.listen(3000, '0.0.0.0', () => {
-    console.log('Sentinel GuardOps server running on http://localhost:3000');
+  return { app, runRenewalReminderSweep };
+}
+
+let vercelAppPromise: Promise<express.Express> | null = null;
+
+export async function getVercelApp(): Promise<express.Express> {
+  if (!vercelAppPromise) {
+    vercelAppPromise = createConfiguredApp({ enableViteDev: false })
+      .then(({ app }) => app)
+      .catch((err) => {
+        vercelAppPromise = null;
+        throw err;
+      });
+  }
+  return vercelAppPromise;
+}
+
+export async function startServer(): Promise<void> {
+  let wss: WebSocketServer | null = null;
+
+  const { app, runRenewalReminderSweep } = await createConfiguredApp({
+    enableViteDev: process.env.NODE_ENV !== 'production',
+    onBroadcast: (event, payload) => {
+      if (!wss) return;
+      const message = JSON.stringify({ event, payload, timestamp: new Date().toISOString() });
+      for (const client of wss.clients) {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(message);
+        }
+      }
+    },
+  });
+
+  const server = http.createServer(app);
+  wss = new WebSocketServer({ server, path: '/ws' });
+
+  interface LiveWebSocket extends WebSocket {
+    isAlive?: boolean;
+  }
+
+  wss.on('connection', (ws: LiveWebSocket) => {
+    ws.isAlive = true;
+    ws.on('pong', () => {
+      ws.isAlive = true;
+    });
+    ws.on('message', (raw) => {
+      ws.isAlive = true;
+      try {
+        const msg = JSON.parse(String(raw)) as { type?: string };
+        if (msg?.type === 'ping' && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ event: 'ws:pong', payload: { ts: Date.now() }, timestamp: new Date().toISOString() }));
+        }
+      } catch {
+        // ignore non-json frames
+      }
+    });
+    ws.send(JSON.stringify({ event: 'ws:connected', payload: { status: 'connected' }, timestamp: new Date().toISOString() }));
+  });
+
+  const wsHeartbeatTimer = setInterval(() => {
+    if (!wss) return;
+    for (const client of wss.clients) {
+      const sock = client as LiveWebSocket;
+      if (sock.isAlive === false) {
+        sock.terminate();
+        continue;
+      }
+      sock.isAlive = false;
+      try {
+        sock.ping();
+      } catch {
+        sock.terminate();
+      }
+    }
+  }, 25_000);
+
+  wss.on('close', () => {
+    clearInterval(wsHeartbeatTimer);
+  });
+
+  const port = Number(process.env.PORT) || 3000;
+  server.listen(port, '0.0.0.0', () => {
+    console.log(`Sentinel GuardOps server running on http://localhost:${port}`);
     void runRenewalReminderSweep().catch((err) => {
       console.warn('Initial renewal reminder sweep skipped:', err);
     });
@@ -4791,7 +5016,15 @@ async function startServer(): Promise<void> {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start Sentinel GuardOps server:', err);
-  process.exit(1);
-});
+const isDirectExecution =
+  typeof process !== 'undefined' &&
+  Array.isArray(process.argv) &&
+  Boolean(process.argv[1]) &&
+  /server\.(ts|js|mjs)$/.test(process.argv[1]);
+
+if (!process.env.VERCEL && isDirectExecution) {
+  startServer().catch((err) => {
+    console.error('Failed to start Sentinel GuardOps server:', err);
+    process.exit(1);
+  });
+}

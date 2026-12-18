@@ -11,7 +11,26 @@ import { usePageMeta } from '../../utils/seo';
 export function FeaturesPage() {
   usePageMeta(
     'Platform Features | Sentinel GuardOps',
-    'Explore all 12 security operations capabilities in Sentinel GuardOps including live guard monitoring, digital occurrence books, incident reporting, and supervisor shift reviews.',
+    'Explore 12 security operations modules including live guard GPS tracking, digital occurrence books, incident reporting, and supervisor shift reviews.',
+    {
+      canonicalPath: '/features',
+      keywords:
+        'security guard tracking features, digital occurrence book, incident reporting software, supervisor shift review, guard mobile app',
+      breadcrumbs: [
+        { name: 'Home', path: '/' },
+        { name: 'Features', path: '/features' },
+      ],
+      structuredData: {
+        '@type': 'ItemList',
+        name: 'Sentinel GuardOps Core Capabilities',
+        itemListElement: CORE_FEATURES.map((feat, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: feat.title,
+          description: feat.summary,
+        })),
+      },
+    },
   );
 
   return (
