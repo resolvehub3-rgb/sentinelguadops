@@ -54,3 +54,30 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.55);
 }
+
+@keyframes operational-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-operational-marquee {
+  animation: operational-marquee 26s linear infinite;
+  will-change: transform;
+}
+
+.operational-marquee-wrapper:hover .animate-operational-marquee,
+.operational-marquee-wrapper:focus-within .animate-operational-marquee {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-operational-marquee {
+    animation: none;
+    transform: none;
+  }
+}
+

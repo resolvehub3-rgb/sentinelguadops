@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { MarketingLayout } from '../../components/marketing/MarketingLayout';
 import { HeroProductPreview, PortalMockupFrame } from '../../components/marketing/ProductShowcaseFrames';
+import { OperationalPillarsMarquee } from '../../components/marketing/OperationalPillarsMarquee';
 import { FaqSection } from '../../components/marketing/FaqSection';
 import { FinalCtaSection } from '../../components/marketing/FinalCtaSection';
 import { FeatureIcon } from '../../components/marketing/FeatureIcon';
@@ -19,7 +20,6 @@ import {
   CORE_FEATURES,
   HOW_IT_WORKS_STEPS,
   PORTAL_SHOWCASE_ITEMS,
-  TRUST_STRIP_ITEMS,
   WHY_CHOOSE_ITEMS,
 } from '../../data/marketingContent';
 import { usePageMeta } from '../../utils/seo';
@@ -42,18 +42,34 @@ export function HomePage() {
   return (
     <MarketingLayout>
       {/* 1. Hero Section */}
-      <section className="py-14 sm:py-20 lg:py-24 bg-white dark:bg-[#0B1324] border-b border-slate-200 dark:border-[#1E2E4A] overflow-hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="relative py-12 sm:py-16 lg:py-20 bg-gradient-to-b from-slate-50 via-white to-white dark:from-[#081020] dark:via-[#0B1528] dark:to-[#0B1324] border-b border-slate-200 dark:border-[#1E2E4A] overflow-hidden">
+        {/* Subtle Architectural Grid Canvas */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-60 dark:opacity-45 [mask-image:radial-gradient(ellipse_at_center,black_45%,transparent_85%)]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(16, 168, 120, 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(16, 168, 120, 0.06) 1px, transparent 1px)',
+            backgroundSize: '48px 48px',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 right-0 w-[560px] h-[560px] rounded-full bg-[#10A878]/[0.07] dark:bg-[#10A878]/[0.11] blur-3xl"
+        />
+
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             {/* Hero Copy */}
             <ScrollReveal immediate className="lg:col-span-6" distance={18} duration={0.6}>
-              <p className="text-xs font-bold uppercase tracking-wider text-[#10A878] mb-3">
+              <p className="text-xs font-bold tracking-wider text-[#10A878] mb-3.5">
                 Samley Technologies · Security Operations Platform
               </p>
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#10213D] dark:text-white leading-[1.12] [text-wrap:balance]">
-                Take Control of Every Security Operation.
+              <h1 className="text-[clamp(2.25rem,3.9vw,3.65rem)] font-extrabold tracking-tight text-[#10213D] dark:text-white leading-[1.07] [text-wrap:balance]">
+                Take Control of{' '}
+                <span className="text-[#10A878]">Every Security Operation.</span>
               </h1>
-              <p className="mt-5 text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
+              <p className="mt-5 text-base sm:text-[17px] text-slate-600 dark:text-slate-300 leading-[1.65] max-w-xl">
                 Manage your security workforce, monitor field operations, track attendance, receive
                 incident reports, and maintain accountability across all your security locations
                 with Sentinel GuardOps.
@@ -62,34 +78,38 @@ export function HomePage() {
               <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
                 <Link
                   to="/register"
-                  className="h-12 px-7 rounded-xl bg-[#10A878] hover:bg-[#0E9369] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors"
+                  className="group h-12 px-7 rounded-xl bg-[#10A878] hover:bg-[#0D9468] text-white text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 shadow-[0_14px_30px_-10px_rgba(16,168,120,0.5)] transition-all duration-200"
                 >
                   <span>Register Your Company</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
                 <Link
                   to="/features"
-                  className="h-12 px-6 rounded-xl border border-slate-300 dark:border-[#24395D] text-slate-800 dark:text-white hover:border-[#10A878] hover:text-[#10A878] text-sm font-bold inline-flex items-center justify-center transition-colors"
+                  className="h-12 px-6 rounded-xl border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-white/[0.04] text-slate-800 dark:text-white hover:border-[#10A878] hover:text-[#10A878] dark:hover:border-[#10A878] text-sm font-bold inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-colors"
                 >
                   Explore Features
                 </Link>
               </div>
 
-              <div className="mt-7 pt-6 border-t border-slate-200 dark:border-[#1E2E4A] flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <div className="mt-8 pt-6 border-t border-slate-200/90 dark:border-[#1E2E4A] flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-[#10A878]" />
+                  <CheckCircle2 className="w-4 h-4 text-[#10A878] shrink-0" />
                   <span>Flat GH₵150 / month per company</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-[#10A878]" />
-                  <span>Dedicated Management, Supervisor &amp; Guard Views</span>
+                  <CheckCircle2 className="w-4 h-4 text-[#10A878] shrink-0" />
+                  <span>Management, Supervisor &amp; Guard Portals</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-[#10A878] shrink-0" />
+                  <span>Live GPS &amp; Digital Occurrence Book</span>
                 </span>
               </div>
             </ScrollReveal>
 
             {/* Hero Product Showcase with Smooth Scroll Parallax */}
             <ScrollReveal immediate delay={0.12} direction="left" distance={24} className="lg:col-span-6">
-              <ScrollParallax offsetY={-18}>
+              <ScrollParallax offsetY={-16}>
                 <HeroProductPreview />
               </ScrollParallax>
             </ScrollReveal>
@@ -97,21 +117,8 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 2. Operational Pillars Strip */}
-      <section className="py-8 bg-[#10213D] text-white border-b border-[#1E355C]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollStagger className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" staggerDelay={0.05}>
-            {TRUST_STRIP_ITEMS.map((item) => (
-              <ScrollStaggerItem key={item}>
-                <div className="flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
-                  <ShieldCheck className="w-4 h-4 text-[#10A878] shrink-0" />
-                  <span>{item}</span>
-                </div>
-              </ScrollStaggerItem>
-            ))}
-          </ScrollStagger>
-        </div>
-      </section>
+      {/* 2. Animated Operational Pillars Strip */}
+      <OperationalPillarsMarquee />
 
       {/* 3. Core Platform Features Grid */}
       <section className="py-16 sm:py-20 bg-slate-50 dark:bg-[#0D162B] border-b border-slate-200 dark:border-[#1E2E4A]">
