@@ -470,7 +470,7 @@ async function resolveProdHtmlTemplate(): Promise<string> {
       // try next HTML template candidate
     }
   }
-  return '<!doctype html><html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Sentinel GuardOps — Security Operations Platform</title></head><body><div id="root"></div></body></html>';
+  return '<!doctype html><html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>SamleyGuardOs — Security Operations Platform</title></head><body><div id="root"></div></body></html>';
 }
 
 export interface CreateConfiguredAppOptions {
@@ -952,8 +952,8 @@ export async function createConfiguredApp(
       const adminPhone = resolveSuperAdminNotificationPhone();
       const smsMsg =
         result.company.approvalStatus === 'Approved'
-          ? `Sentinel GuardOps: ${result.company.name} completed GH₵${result.payment.amount} monthly Moolre renewal (Ref: ${result.payment.externalRef}).`
-          : `Sentinel GuardOps Payment Alert: ${result.company.name} paid GH₵${result.payment.amount} via Moolre (Ref: ${result.payment.externalRef}). Open Super-Admin to verify and approve this company.`;
+          ? `SamleyGuardOs: ${result.company.name} completed GH₵${result.payment.amount} monthly Moolre renewal (Ref: ${result.payment.externalRef}).`
+          : `SamleyGuardOs Payment Alert: ${result.company.name} paid GH₵${result.payment.amount} via Moolre (Ref: ${result.payment.externalRef}). Open Super-Admin to verify and approve this company.`;
 
       if (adminPhone && isValidSmsPhoneNumber(adminPhone)) {
         adminSmsDispatch = await dispatchRealTimeSms({
@@ -1004,7 +1004,7 @@ export async function createConfiguredApp(
             year: 'numeric',
           })
         : 'soon';
-      const smsMsg = `Sentinel GuardOps Renewal Reminder: ${comp.name} subscription expires in ${daysLeft} day(s) on ${expiryLabel}. Pay GH₵${MONTHLY_SUBSCRIPTION_FEE_GHS} via Moolre to prevent dashboard lock: ${billingUrl}`;
+      const smsMsg = `SamleyGuardOs Renewal Reminder: ${comp.name} subscription expires in ${daysLeft} day(s) on ${expiryLabel}. Pay GH₵${MONTHLY_SUBSCRIPTION_FEE_GHS} via Moolre to prevent dashboard lock: ${billingUrl}`;
 
       const tx = await dispatchRealTimeSms({
         companyId: comp.id,
@@ -1049,7 +1049,7 @@ export async function createConfiguredApp(
 
   // Health Check & Platform Maintenance State
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'Sentinel GuardOps API', timestamp: new Date().toISOString() });
+    res.json({ ok: true, service: 'SamleyGuardOs API', timestamp: new Date().toISOString() });
   });
 
   app.get('/api/platform/maintenance', (_req, res) => {
@@ -1614,7 +1614,7 @@ export async function createConfiguredApp(
               reusable: '0',
               callback: callbackUrl,
               redirect: redirectUrl,
-              reference: `Sentinel GuardOps Monthly Subscription (${comp.name})`,
+              reference: `SamleyGuardOs Monthly Subscription (${comp.name})`,
             }
           : {
               type: 1,
@@ -1624,7 +1624,7 @@ export async function createConfiguredApp(
               amount: amountStr,
               externalref: externalRef,
               accountnumber: cfg.accountNumber,
-              reference: `Sentinel GuardOps Monthly Subscription (${comp.name})`,
+              reference: `SamleyGuardOs Monthly Subscription (${comp.name})`,
             };
 
       const moolreRes = await fetch(endpoint, {
@@ -1956,7 +1956,7 @@ export async function createConfiguredApp(
       return;
     }
     const companyId = req.authUser!.companyId ?? '';
-    const companyName = req.authUser!.companyName ?? 'Sentinel GuardOps';
+    const companyName = req.authUser!.companyName ?? 'SamleyGuardOs';
     const normalizedEmail = email.trim().toLowerCase();
     const normalizedPhone = normalizePhoneForSms(phone!);
     const activationToken = generateActivationToken();
@@ -2258,7 +2258,7 @@ export async function createConfiguredApp(
       return;
     }
     const companyId = req.authUser!.companyId ?? '';
-    const companyName = req.authUser!.companyName ?? 'Sentinel GuardOps';
+    const companyName = req.authUser!.companyName ?? 'SamleyGuardOs';
     const normalizedPhone = normalizePhoneForSms(phone!);
     const activationToken = generateActivationToken();
 
@@ -2272,7 +2272,7 @@ export async function createConfiguredApp(
       const empId = `GRD-${nextNum}`;
       const guardEmail =
         email?.trim().toLowerCase() ||
-        `${empId.toLowerCase()}.${Date.now().toString().slice(-4)}@sentinelguardops.com`;
+        `${empId.toLowerCase()}.${Date.now().toString().slice(-4)}@samleyguardos.com`;
       if (db.users.some((u) => u.email.toLowerCase() === guardEmail)) {
         return { error: 'An account with this guard email already exists', status: 409 as const };
       }
@@ -2814,7 +2814,7 @@ export async function createConfiguredApp(
     const monthlyPrice = Number(body.monthlyPrice);
     const reqGuards = Math.max(1, Number(body.requiredGuards) || 1);
     const companyId = req.authUser?.companyId ?? '';
-    const companyName = req.authUser?.companyName ?? 'Sentinel GuardOps';
+    const companyName = req.authUser?.companyName ?? 'SamleyGuardOs';
 
     const { client, location } = dbStore.mutate((db) => {
       const now = Date.now();
@@ -2909,7 +2909,7 @@ export async function createConfiguredApp(
   app.post('/api/company/stations/:id/assign', requireAuth, requireRole(['company']), requireActiveCompanySubscription, async (req: AuthedRequest, res) => {
     const locationId = req.params.id;
     const companyId = req.authUser!.companyId ?? '';
-    const companyName = req.authUser!.companyName ?? 'Sentinel GuardOps';
+    const companyName = req.authUser!.companyName ?? 'SamleyGuardOs';
     const body = req.body as {
       supervisorMode?: 'existing' | 'new';
       supervisorId?: string;
@@ -2958,7 +2958,7 @@ export async function createConfiguredApp(
         const empId = `SUP-${String(nextSupNum).padStart(3, '0')}`;
         const supEmail =
           body.newSupervisorEmail?.trim().toLowerCase() ||
-          `${empId.toLowerCase()}.${Date.now().toString().slice(-4)}@sentinelguardops.com`;
+          `${empId.toLowerCase()}.${Date.now().toString().slice(-4)}@samleyguardos.com`;
         if (db.users.some((u) => u.email.toLowerCase() === supEmail)) {
           return { error: 'A user account with this supervisor email already exists', status: 409 as const };
         }
@@ -3030,7 +3030,7 @@ export async function createConfiguredApp(
       if ((body.guardMode ?? 'existing') === 'new') {
         const nextNum = 1001 + db.guards.length;
         const empId = `GRD-${nextNum}`;
-        const guardEmail = `${empId.toLowerCase()}.${Date.now().toString().slice(-4)}@sentinelguardops.com`;
+        const guardEmail = `${empId.toLowerCase()}.${Date.now().toString().slice(-4)}@samleyguardos.com`;
         const guardId = `grd-${Date.now()}`;
         const guardPhone = normalizePhoneForSms(body.newGuardPhone!);
         assignedGuard = {
@@ -4146,7 +4146,7 @@ export async function createConfiguredApp(
         guard,
         incident,
         supervisor,
-        companyName: company?.name ?? 'Sentinel GuardOps',
+        companyName: company?.name ?? 'SamleyGuardOs',
         coordText,
       };
     });
@@ -4693,7 +4693,7 @@ export async function createConfiguredApp(
     let approvalSmsDispatch: SmsTransactionRecord | undefined;
     if (action === 'approve' && updated.contactPhone) {
       const loginUrl = resolveAppLoginUrl(req);
-      const approvalMessage = `Sentinel GuardOps Approved: Welcome ${updated.contactPerson}! Your account for ${updated.name} has been verified and activated. Access your dashboard here: ${loginUrl}`;
+      const approvalMessage = `SamleyGuardOs Approved: Welcome ${updated.contactPerson}! Your account for ${updated.name} has been verified and activated. Access your dashboard here: ${loginUrl}`;
       approvalSmsDispatch = await dispatchRealTimeSms({
         companyId: updated.id,
         recipientName: updated.contactPerson,
@@ -4861,7 +4861,7 @@ export async function createConfiguredApp(
       /* @vite-ignore */ vitePkg
     )) as typeof import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
     });
 
@@ -4899,6 +4899,55 @@ export async function createConfiguredApp(
         vite.ssrFixStacktrace(err as Error);
         next(err);
       }
+    });
+
+    // Vite 8 still emits a port-24678 WebSocket connection in /@vite/client even when hmr:false.
+    // Serve a clean HMR-disabled module implementing Vite's client exports so dev styling works without socket errors.
+    app.get('/@vite/client', (_req, res) => {
+      res
+        .status(200)
+        .type('application/javascript; charset=utf-8')
+        .set('Cache-Control', 'no-store')
+        .send(`const sheetsMap = new Map();
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    document.head.appendChild(style);
+    sheetsMap.set(id, style);
+  }
+  style.textContent = content;
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    style.remove();
+    sheetsMap.delete(id);
+  }
+}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    invalidate() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+export function injectQuery(url, queryToInject) {
+  if (url[0] !== '.' && url[0] !== '/') return url;
+  const pathname = url.replace(/[?#].*$/, '');
+  const { search, hash } = new URL(url, 'http://vite.dev');
+  return pathname + '?' + queryToInject + (search ? '&' + search.slice(1) : '') + (hash || '');
+}
+export class ErrorOverlay extends HTMLElement {}
+`);
     });
 
     app.use(vite.middlewares);
@@ -5004,7 +5053,7 @@ export async function startServer(): Promise<void> {
 
   const port = Number(process.env.PORT) || 3000;
   server.listen(port, '0.0.0.0', () => {
-    console.log(`Sentinel GuardOps server running on http://localhost:${port}`);
+    console.log(`SamleyGuardOs server running on http://localhost:${port}`);
     void runRenewalReminderSweep().catch((err) => {
       console.warn('Initial renewal reminder sweep skipped:', err);
     });
@@ -5024,7 +5073,7 @@ const isDirectExecution =
 
 if (!process.env.VERCEL && isDirectExecution) {
   startServer().catch((err) => {
-    console.error('Failed to start Sentinel GuardOps server:', err);
+    console.error('Failed to start SamleyGuardOs server:', err);
     process.exit(1);
   });
 }

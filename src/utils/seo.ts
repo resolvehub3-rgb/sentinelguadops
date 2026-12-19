@@ -16,7 +16,7 @@ export interface UsePageMetaOptions {
 
 const DEFAULT_OG_IMAGE_PATH = '/og-sentinel-guardops.jpg';
 const DEFAULT_OG_IMAGE_ALT =
-  'Sentinel GuardOps security operations command room with live dispatch and perimeter monitoring';
+  'SamleyGuardOs security operations command room with live dispatch and perimeter monitoring';
 
 function upsertMeta(attrName: 'name' | 'property', attrValue: string, content: string): void {
   let el = document.querySelector<HTMLMetaElement>(`meta[${attrName}="${attrValue}"]`);
@@ -102,7 +102,7 @@ export function usePageMeta(
     upsertCanonical(canonicalUrl);
 
     upsertMeta('property', 'og:type', parsed.ogType);
-    upsertMeta('property', 'og:site_name', 'Sentinel GuardOps');
+    upsertMeta('property', 'og:site_name', 'SamleyGuardOs');
     upsertMeta('property', 'og:title', title);
     upsertMeta('property', 'og:description', description);
     upsertMeta('property', 'og:url', canonicalUrl);

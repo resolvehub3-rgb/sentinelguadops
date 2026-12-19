@@ -10,7 +10,7 @@ import { usePageMeta } from '../../utils/seo';
 
 export function FeaturesPage() {
   usePageMeta(
-    'Platform Features | Sentinel GuardOps',
+    'Platform Features | SamleyGuardOs',
     'Explore 12 security operations modules including live guard GPS tracking, digital occurrence books, incident reporting, and supervisor shift reviews.',
     {
       canonicalPath: '/features',
@@ -22,7 +22,7 @@ export function FeaturesPage() {
       ],
       structuredData: {
         '@type': 'ItemList',
-        name: 'Sentinel GuardOps Core Capabilities',
+        name: 'SamleyGuardOs Core Capabilities',
         itemListElement: CORE_FEATURES.map((feat, idx) => ({
           '@type': 'ListItem',
           position: idx + 1,
@@ -47,7 +47,7 @@ export function FeaturesPage() {
                 Everything Required to Run Modern Security Operations
               </h1>
               <p className="mt-4 text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl">
-                Sentinel GuardOps connects field guards, site supervisors, and security company leaders
+                SamleyGuardOs connects field guards, site supervisors, and security company leaders
                 into one structured system—without scattered spreadsheets or paper logs.
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-slate-300">

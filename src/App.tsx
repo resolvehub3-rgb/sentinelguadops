@@ -19,6 +19,7 @@ import { AboutPage } from './pages/marketing/AboutPage';
 import { ContactPage } from './pages/marketing/ContactPage';
 import { RegisterPage } from './pages/marketing/RegisterPage';
 import { BrandLogo } from './components/common/BrandLogo';
+import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { GlobalMaintenanceWatcher } from './components/common/MaintenanceModal';
 
 function RoleRouter() {
@@ -129,6 +130,7 @@ export default function App() {
               <BrowserRouter>
                 <RoleRouter />
               </BrowserRouter>
+              <OfflineIndicator />
             </RealtimeProvider>
           </AuthProvider>
         </ToastProvider>

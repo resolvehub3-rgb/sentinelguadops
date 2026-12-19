@@ -10,7 +10,7 @@ interface FinalCtaSectionProps {
 
 export function FinalCtaSection({
   heading = 'Ready to Bring Structure and Visibility to Your Security Operations?',
-  subtext = 'Start using Sentinel GuardOps for your security company at a flat GH₵150 per month.',
+  subtext = 'Start using SamleyGuardOs for your security company at a flat GH₵150 per month.',
 }: FinalCtaSectionProps) {
   return (
     <section className="py-16 sm:py-20 bg-[#10213D] text-white border-t border-[#1E355C] overflow-hidden">

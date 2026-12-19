@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'motion/react';
 import { Menu, Moon, Sun, X, ArrowRight } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
+import { PWAInstallButton } from '../common/PWAInstallButton';
 import {
   EASE_ARCHITECTURAL,
   MotionViewSwitch,
@@ -89,6 +90,7 @@ export function MarketingLayout({ children }: { children: React.ReactNode }) {
 
           {/* Desktop Right Actions */}
           <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+            <PWAInstallButton variant="header" />
             <button
               type="button"
               onClick={toggleTheme}
@@ -176,6 +178,7 @@ export function MarketingLayout({ children }: { children: React.ReactNode }) {
                 ))}
               </nav>
               <div className="mt-4 pt-4 border-t border-slate-200 dark:border-[#1E2E4A] flex flex-col gap-2.5">
+                <PWAInstallButton variant="mobile" />
                 {user ? (
                   <Link
                     to={dashboardHomePath}
@@ -263,7 +266,7 @@ export function MarketingLayout({ children }: { children: React.ReactNode }) {
               <ul className="space-y-2.5 text-xs">
                 <li>
                   <Link to="/about" className="hover:text-[#10A878] transition-colors">
-                    About Sentinel GuardOps
+                    About SamleyGuardOs
                   </Link>
                 </li>
                 <li>
@@ -299,7 +302,7 @@ export function MarketingLayout({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="mt-10 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
-            <p>&copy; 2026 Samley Technologies. All Rights Reserved. Sentinel GuardOps.</p>
+            <p>&copy; 2026 Samley Technologies. All Rights Reserved. SamleyGuardOs.</p>
             <p className="font-medium text-slate-400">
               Enterprise Security Operations Management
             </p>

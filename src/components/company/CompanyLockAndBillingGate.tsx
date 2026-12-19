@@ -410,7 +410,7 @@ export function CompanyLockAndBillingGate({
                 <h3 className="text-base font-bold">Workspace Access Suspended</h3>
               </div>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                Please contact Sentinel GuardOps administration to review and reactivate{' '}
+                Please contact SamleyGuardOs administration to review and reactivate{' '}
                 <strong>{companyName}</strong>.
               </p>
             </div>

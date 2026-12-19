@@ -8,27 +8,27 @@ export interface PublicSeoRouteConfig {
   schemaType: 'WebPage' | 'CollectionPage' | 'AboutPage' | 'ContactPage';
 }
 
-export const SITE_NAME = 'Sentinel GuardOps';
+export const SITE_NAME = 'SamleyGuardOs';
 export const ORGANIZATION_NAME = 'Samley Technologies';
 export const OG_IMAGE_PATH = '/og-sentinel-guardops.jpg';
 export const OG_IMAGE_ALT =
-  'Sentinel GuardOps security operations command room with live dispatch and perimeter monitoring';
+  'SamleyGuardOs security operations command room with live dispatch and perimeter monitoring';
 
 export const PUBLIC_SEO_ROUTES: PublicSeoRouteConfig[] = [
   {
     path: '/',
-    title: 'Sentinel GuardOps — Security Operations Platform',
+    title: 'SamleyGuardOs — Security Operations Platform',
     description:
-      'Manage security guards, verify shift attendance, log digital occurrence books, and monitor live operations across sites with Sentinel GuardOps.',
+      'Manage security guards, verify shift attendance, log digital occurrence books, and monitor live operations across sites with SamleyGuardOs.',
     keywords:
-      'security operations platform, guard management software, guard attendance tracking, digital occurrence book, live guard GPS, Sentinel GuardOps, Samley Technologies',
+      'security operations platform, guard management software, guard attendance tracking, digital occurrence book, live guard GPS, SamleyGuardOs, Samley Technologies',
     changefreq: 'weekly',
     priority: '1.0',
     schemaType: 'WebPage',
   },
   {
     path: '/features',
-    title: 'Platform Features | Sentinel GuardOps',
+    title: 'Platform Features | SamleyGuardOs',
     description:
       'Explore 12 security operations modules including live guard GPS tracking, digital occurrence books, incident reporting, and supervisor shift reviews.',
     keywords:
@@ -39,7 +39,7 @@ export const PUBLIC_SEO_ROUTES: PublicSeoRouteConfig[] = [
   },
   {
     path: '/how-it-works',
-    title: 'How It Works | Sentinel GuardOps',
+    title: 'How It Works — Guard Operations | SamleyGuardOs',
     description:
       'See how private security companies register, set up client sites and guards, capture live field logs, and verify shift reports in four steps.',
     keywords:
@@ -50,7 +50,7 @@ export const PUBLIC_SEO_ROUTES: PublicSeoRouteConfig[] = [
   },
   {
     path: '/pricing',
-    title: 'Pricing — GH₵150 / month | Sentinel GuardOps',
+    title: 'Pricing — GH₵150 / month | SamleyGuardOs',
     description:
       'Transparent subscription pricing for private security companies. One flat GH₵150 monthly rate covers management, supervisor, and guard operations.',
     keywords:
@@ -61,33 +61,33 @@ export const PUBLIC_SEO_ROUTES: PublicSeoRouteConfig[] = [
   },
   {
     path: '/about',
-    title: 'About Us | Sentinel GuardOps by Samley',
+    title: 'About Us | SamleyGuardOs by Samley',
     description:
-      'Learn how Samley Technologies built Sentinel GuardOps to modernize guard coordination, incident accountability, and site oversight for security firms.',
+      'Learn how Samley Technologies built SamleyGuardOs to modernize guard coordination, incident accountability, and site oversight for security firms.',
     keywords:
-      'Samley Technologies, Sentinel GuardOps about, private security software Ghana, security workforce management',
+      'Samley Technologies, SamleyGuardOs about, private security software Ghana, security workforce management',
     changefreq: 'monthly',
     priority: '0.7',
     schemaType: 'AboutPage',
   },
   {
     path: '/contact',
-    title: 'Contact Us | Sentinel GuardOps',
+    title: 'Contact Support & Sales | SamleyGuardOs',
     description:
-      'Contact the Sentinel GuardOps team for security company onboarding, platform demonstrations, live deployment setup, or billing support.',
+      'Contact the SamleyGuardOs team for security company onboarding, platform demonstrations, live deployment setup, or billing support.',
     keywords:
-      'contact Sentinel GuardOps, Samley Technologies support, security software onboarding Ghana',
+      'contact SamleyGuardOs, Samley Technologies support, security software onboarding Ghana',
     changefreq: 'monthly',
     priority: '0.7',
     schemaType: 'ContactPage',
   },
   {
     path: '/register',
-    title: 'Register Your Security Company | Sentinel GuardOps',
+    title: 'Register Your Security Company | SamleyGuardOs',
     description:
-      'Create your Sentinel GuardOps company workspace to organize guards, supervisors, client sites, and verified shift reports for GH₵150 per month.',
+      'Create your SamleyGuardOs company workspace to organize guards, supervisors, client sites, and verified shift reports for GH₵150 per month.',
     keywords:
-      'register security company, guard management trial, security operations signup, Sentinel GuardOps registration',
+      'register security company, guard management trial, security operations signup, SamleyGuardOs registration',
     changefreq: 'monthly',
     priority: '0.8',
     schemaType: 'WebPage',
@@ -224,7 +224,7 @@ export function buildBaseGraphJsonLd(origin: string): Record<string, unknown> {
         name: ORGANIZATION_NAME,
         brand: SITE_NAME,
         url: `${cleanOrigin}/`,
-        logo: `${cleanOrigin}/assets/aistudio/Sentinel_GuardOps_Security_Logo_b23e1fe6.png`,
+        logo: `${cleanOrigin}/assets/aistudio/Samley_Guard_OS_Corporate_Security_Logo_5b4e6480.png`,
       },
       {
         '@type': 'WebSite',
@@ -288,12 +288,12 @@ export function injectSeoIntoHtml(
 
   const title = noIndex
     ? normalizedPath.startsWith('/activate')
-      ? 'Accept Invite & Set Password | Sentinel GuardOps'
-      : 'Portal Access | Sentinel GuardOps'
+      ? 'Accept Invite & Set Password | SamleyGuardOs'
+      : 'Portal Access | SamleyGuardOs'
     : route.title;
 
   const description = noIndex
-    ? 'Authorized Sentinel GuardOps portal access for security company management, field supervisors, and deployed guards.'
+    ? 'Authorized SamleyGuardOs portal access for security company management, field supervisors, and deployed guards.'
     : route.description;
 
   const canonicalUrl =

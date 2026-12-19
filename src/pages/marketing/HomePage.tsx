@@ -27,12 +27,12 @@ import { usePageMeta } from '../../utils/seo';
 
 export function HomePage() {
   usePageMeta(
-    'Sentinel GuardOps — Security Operations Platform',
-    'Manage security guards, verify shift attendance, log digital occurrence books, and monitor live operations across sites with Sentinel GuardOps.',
+    'SamleyGuardOs — Security Operations Platform',
+    'Manage security guards, verify shift attendance, log digital occurrence books, and monitor live operations across sites with SamleyGuardOs.',
     {
       canonicalPath: '/',
       keywords:
-        'security operations platform, guard management software, guard attendance tracking, digital occurrence book, live guard GPS, Sentinel GuardOps, Samley Technologies',
+        'security operations platform, guard management software, guard attendance tracking, digital occurrence book, live guard GPS, SamleyGuardOs, Samley Technologies',
       structuredData: {
         '@type': 'FAQPage',
         mainEntity: FAQ_ITEMS.map((item) => ({
@@ -89,7 +89,7 @@ export function HomePage() {
               <p className="mt-5 text-base sm:text-[17px] text-slate-600 dark:text-slate-300 leading-[1.65] max-w-xl">
                 Manage your security workforce, monitor field operations, track attendance, receive
                 incident reports, and maintain accountability across all your security locations
-                with Sentinel GuardOps.
+                with SamleyGuardOs.
               </p>
 
               <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
@@ -194,7 +194,7 @@ export function HomePage() {
               Purpose-built interfaces for every operational tier
             </h2>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-              Select a portal below to see how Sentinel GuardOps equips company management, field
+              Select a portal below to see how SamleyGuardOs equips company management, field
               supervisors, and guards on post.
             </p>
           </ScrollReveal>
@@ -307,12 +307,12 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 6. Why Choose Sentinel GuardOps */}
+      {/* 6. Why Choose SamleyGuardOs */}
       <section className="py-16 sm:py-20 bg-white dark:bg-[#0B1324] border-b border-slate-200 dark:border-[#1E2E4A]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal className="max-w-2xl mb-10">
             <p className="text-xs font-bold uppercase tracking-wider text-[#10A878] mb-2">
-              Why Choose Sentinel GuardOps
+              Why Choose SamleyGuardOs
             </p>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#10213D] dark:text-white [text-wrap:balance]">
               Replace guesswork and paper logs with operational accountability
@@ -354,7 +354,7 @@ export function HomePage() {
                     <p className="text-xs font-bold uppercase tracking-wider text-[#10A878]">
                       Complete Plan
                     </p>
-                    <h3 className="mt-2 text-xl font-extrabold text-white">Sentinel GuardOps</h3>
+                    <h3 className="mt-2 text-xl font-extrabold text-white">SamleyGuardOs</h3>
                     <div className="mt-6 flex items-baseline gap-1.5">
                       <span className="text-4xl font-extrabold tracking-tight tabular-nums text-white">
                         GH₵150

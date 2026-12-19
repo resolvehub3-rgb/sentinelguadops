@@ -10,19 +10,19 @@ import { usePageMeta } from '../../utils/seo';
 
 export function RegisterPage() {
   usePageMeta(
-    'Register Your Security Company | Sentinel GuardOps',
-    'Create your Sentinel GuardOps company workspace to organize guards, supervisors, client sites, and verified shift reports for GH₵150 per month.',
+    'Register Your Security Company | SamleyGuardOs',
+    'Create your SamleyGuardOs company workspace to organize guards, supervisors, client sites, and verified shift reports for GH₵150 per month.',
     {
       canonicalPath: '/register',
       keywords:
-        'register security company, guard management trial, security operations signup, Sentinel GuardOps registration',
+        'register security company, guard management trial, security operations signup, SamleyGuardOs registration',
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Register Company', path: '/register' },
       ],
       structuredData: {
         '@type': 'WebPage',
-        name: 'Register Your Security Company — Sentinel GuardOps',
+        name: 'Register Your Security Company — SamleyGuardOs',
       },
     },
   );
@@ -158,7 +158,7 @@ export function RegisterPage() {
                     required
                     value={companyName}
                     onChange={(e) => setCompanyName(e.target.value)}
-                    placeholder="Sentinel Force Security Ltd"
+                    placeholder="Apex Shield Security Ltd"
                     className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-slate-200 dark:border-[#24395D] bg-slate-50 dark:bg-[#0D182D] text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#10A878]"
                   />
                 </div>
@@ -262,7 +262,7 @@ export function RegisterPage() {
             </form>
 
             <div className="mt-6 pt-5 border-t border-slate-200 dark:border-[#1E2E4A] text-center text-xs text-slate-500 dark:text-slate-400">
-              Already registered with Sentinel GuardOps?{' '}
+              Already registered with SamleyGuardOs?{' '}
               <Link to="/login" className="font-bold text-[#10A878] hover:underline">
                 Sign in to your portal
               </Link>

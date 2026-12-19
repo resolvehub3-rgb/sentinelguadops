@@ -10,7 +10,7 @@ import { usePageMeta } from '../../utils/seo';
 
 export function PricingPage() {
   usePageMeta(
-    'Pricing — GH₵150 / month | Sentinel GuardOps',
+    'Pricing — GH₵150 / month | SamleyGuardOs',
     'Transparent subscription pricing for private security companies. One flat GH₵150 monthly rate covers management, supervisor, and guard operations.',
     {
       canonicalPath: '/pricing',
@@ -23,7 +23,7 @@ export function PricingPage() {
       structuredData: [
         {
           '@type': 'SoftwareApplication',
-          name: 'Sentinel GuardOps Complete Plan',
+          name: 'SamleyGuardOs Complete Plan',
           applicationCategory: 'BusinessApplication',
           operatingSystem: 'Web, iOS, Android',
           offers: {
@@ -76,7 +76,7 @@ export function PricingPage() {
                   <p className="text-xs font-bold uppercase tracking-wider text-[#10A878]">
                     Complete Plan
                   </p>
-                  <h2 className="mt-2 text-2xl font-extrabold text-white">Sentinel GuardOps</h2>
+                  <h2 className="mt-2 text-2xl font-extrabold text-white">SamleyGuardOs</h2>
                   <div className="mt-6 flex items-baseline gap-2">
                     <span className="text-5xl font-extrabold tracking-tight tabular-nums text-white">
                       GH₵150

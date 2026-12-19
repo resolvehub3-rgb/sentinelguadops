@@ -23,8 +23,8 @@ import { usePageMeta } from '../utils/seo';
 
 export function ActivateAccountPage() {
   usePageMeta(
-    'Accept Invite & Create Password | Sentinel GuardOps',
-    'Open your private Sentinel GuardOps invite link to create your Guard or Supervisor password.',
+    'Accept Invite & Create Password | SamleyGuardOs',
+    'Open your private SamleyGuardOs invite link to create your Guard or Supervisor password.',
     { noIndex: true },
   );
   const [searchParams] = useSearchParams();
@@ -284,7 +284,7 @@ export function ActivateAccountPage() {
       </main>
 
       <footer className="text-center text-[11px] text-slate-500">
-        Samley Technologies · Sentinel GuardOps Security Operations Platform
+        Samley Technologies · SamleyGuardOs Security Operations Platform
       </footer>
     </div>
   );

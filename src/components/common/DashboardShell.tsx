@@ -13,6 +13,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BrandLogo } from './BrandLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 import {
   EASE_ARCHITECTURAL,
   MotionViewSwitch,
@@ -240,6 +241,9 @@ export function DashboardShell({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="hidden sm:block">
+              <PWAInstallButton variant="dark" />
+            </div>
             {/* Theme Toggle */}
             <button
               type="button"

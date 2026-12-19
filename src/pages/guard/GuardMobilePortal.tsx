@@ -96,7 +96,7 @@ const SEVERITIES: IncidentSeverity[] = ['Low', 'Medium', 'High', 'Critical'];
 
 export function GuardMobilePortal() {
   usePageMeta(
-    'Security Guard Portal | Sentinel GuardOps',
+    'Security Guard Portal | SamleyGuardOs',
     'Private mobile duty portal for field security guards.',
     { noIndex: true },
   );

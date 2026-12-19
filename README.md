@@ -1,4 +1,4 @@
-# Sentinel GuardOps
+# SamleyGuardOs
 
 Enterprise security operations management platform developed by **Samley Technologies** for private security companies operating across Ghana. Coordinates guards, field supervisors, client stations, real-time GPS tracking, emergency SOS alerts, digital occurrence logs, attendance, incidents, and shift verification from a unified platform.
 

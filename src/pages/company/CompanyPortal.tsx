@@ -142,7 +142,7 @@ function describeSmsOutcome(dispatches: SmsTransactionRecord[]): string {
 
 export function CompanyPortal() {
   usePageMeta(
-    'Company Operations Portal | Sentinel GuardOps',
+    'Company Operations Portal | SamleyGuardOs',
     'Private security company operations management console.',
     { noIndex: true },
   );

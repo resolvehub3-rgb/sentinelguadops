@@ -68,7 +68,7 @@ interface SupervisorOverviewPayload {
 
 export function SupervisorPortal() {
   usePageMeta(
-    'Supervisor Command Portal | Sentinel GuardOps',
+    'Supervisor Command Portal | SamleyGuardOs',
     'Private security supervisor operations console.',
     { noIndex: true },
   );

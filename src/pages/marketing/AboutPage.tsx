@@ -10,7 +10,7 @@ const ABOUT_PILLARS = [
     icon: Shield,
     title: 'Our Story',
     content:
-      'Private security companies coordinate teams across multiple sites, day and night shifts, client expectations, and urgent incidents. Samley Technologies built Sentinel GuardOps so security companies can run those daily operations from one unified digital system instead of fragmented notebooks and informal messaging.',
+      'Private security companies coordinate teams across multiple sites, day and night shifts, client expectations, and urgent incidents. Samley Technologies built SamleyGuardOs so security companies can run those daily operations from one unified digital system instead of fragmented notebooks and informal messaging.',
   },
   {
     icon: Target,
@@ -28,25 +28,25 @@ const ABOUT_PILLARS = [
     icon: Layers,
     title: 'Our Approach',
     content:
-      'We focus on operational clarity over complexity. Every view in Sentinel GuardOps is purposefully shaped for its role—giving company owners executive visibility, supervisors fast verification controls, and field guards a dependable mobile tool.',
+      'We focus on operational clarity over complexity. Every view in SamleyGuardOs is purposefully shaped for its role—giving company owners executive visibility, supervisors fast verification controls, and field guards a dependable mobile tool.',
   },
 ];
 
 export function AboutPage() {
   usePageMeta(
-    'About Us | Sentinel GuardOps by Samley',
-    'Learn how Samley Technologies built Sentinel GuardOps to modernize guard coordination, incident accountability, and site oversight for security firms.',
+    'About Us | SamleyGuardOs by Samley',
+    'Learn how Samley Technologies built SamleyGuardOs to modernize guard coordination, incident accountability, and site oversight for security firms.',
     {
       canonicalPath: '/about',
       keywords:
-        'Samley Technologies, Sentinel GuardOps about, private security software Ghana, security workforce management',
+        'Samley Technologies, SamleyGuardOs about, private security software Ghana, security workforce management',
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'About Us', path: '/about' },
       ],
       structuredData: {
         '@type': 'AboutPage',
-        name: 'About Sentinel GuardOps',
+        name: 'About SamleyGuardOs',
         description:
           'Security operations management platform developed by Samley Technologies for private security companies.',
       },
@@ -60,13 +60,13 @@ export function AboutPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal immediate className="max-w-3xl">
             <p className="text-xs font-bold uppercase tracking-wider text-[#10A878] mb-3">
-              About Sentinel GuardOps
+              About SamleyGuardOs
             </p>
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white [text-wrap:balance]">
               Technology That Strengthens Security Operations.
             </h1>
             <p className="mt-4 text-sm sm:text-base text-slate-300 leading-relaxed">
-              Developed by Samley Technologies, Sentinel GuardOps brings enterprise operational structure
+              Developed by Samley Technologies, SamleyGuardOs brings enterprise operational structure
               to private security firms—from head-office command to the front gate.
             </p>
           </ScrollReveal>

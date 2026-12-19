@@ -128,7 +128,7 @@ export function MaintenanceModalView({
 
           <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1">
             <span>Last updated: {maintenance.updatedAt}</span>
-            <span>Sentinel GuardOps Platform</span>
+            <span>SamleyGuardOs Platform</span>
           </div>
         </div>
 

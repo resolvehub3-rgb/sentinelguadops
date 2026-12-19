@@ -9,7 +9,7 @@ import { usePageMeta } from '../../utils/seo';
 
 export function HowItWorksPage() {
   usePageMeta(
-    'How It Works | Sentinel GuardOps',
+    'How It Works — Guard Operations | SamleyGuardOs',
     'See how private security companies register, set up client sites and guards, capture live field logs, and verify shift reports in four steps.',
     {
       canonicalPath: '/how-it-works',
@@ -21,7 +21,7 @@ export function HowItWorksPage() {
       ],
       structuredData: {
         '@type': 'HowTo',
-        name: 'How to Run Security Operations with Sentinel GuardOps',
+        name: 'How to Run Security Operations with SamleyGuardOs',
         description:
           'Four structured steps connecting company management, field supervisors, and security guards.',
         step: HOW_IT_WORKS_STEPS.map((step, idx) => ({
@@ -44,7 +44,7 @@ export function HowItWorksPage() {
               Operational Workflow
             </p>
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white [text-wrap:balance]">
-              How Sentinel GuardOps Works
+              How SamleyGuardOs Works
             </h1>
             <p className="mt-4 text-sm sm:text-base text-slate-300 leading-relaxed">
               Four structured steps connect your head office, supervisors, and deployed field guards

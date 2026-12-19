@@ -88,8 +88,8 @@ interface AdminOverviewPayload {
 
 export function AdminPortal() {
   usePageMeta(
-    'Super-Admin Console | Sentinel GuardOps',
-    'Private Sentinel GuardOps platform administration portal.',
+    'Super-Admin Console | SamleyGuardOs',
+    'Private SamleyGuardOs platform administration portal.',
     { noIndex: true },
   );
   const { showToast } = useToast();
@@ -359,7 +359,7 @@ export function AdminPortal() {
           {/* Platform Header */}
           <div>
             <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Sentinel GuardOps Platform Overview
+              SamleyGuardOs Platform Overview
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Monitor platform activity, companies, subscriptions and system health.

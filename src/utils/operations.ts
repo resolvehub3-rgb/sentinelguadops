@@ -896,7 +896,7 @@ export function evaluateCompanyAccessLock(
         reason: 'subscription_expired',
         title: 'Monthly Subscription Expired — Dashboard Locked',
         message:
-          'Your 30-day Sentinel GuardOps subscription has expired. Renew your GH₵150 monthly plan via Moolre to immediately unlock your dashboard.',
+          'Your 30-day SamleyGuardOs subscription has expired. Renew your GH₵150 monthly plan via Moolre to immediately unlock your dashboard.',
         daysRemaining: 0,
         expiresAtIso,
         needsRenewalSoon: false,

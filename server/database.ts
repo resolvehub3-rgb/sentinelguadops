@@ -144,7 +144,7 @@ function createInitialDatabase(): GuardOpsDatabase {
       enabled: false,
       title: 'System Under Scheduled Maintenance',
       message:
-        'Sentinel GuardOps is undergoing scheduled maintenance to optimize operational services and database performance. Normal dashboard access will resume shortly.',
+        'SamleyGuardOs is undergoing scheduled maintenance to optimize operational services and database performance. Normal dashboard access will resume shortly.',
       severity: 'Planned',
       estimatedDuration: '30 minutes',
       scheduledWindow: 'Immediate',

@@ -43,7 +43,7 @@ const PRESET_TEMPLATES: Array<{
     title: 'System Under Scheduled Maintenance',
     duration: '30 minutes',
     message:
-      'Sentinel GuardOps is undergoing scheduled platform maintenance to improve operational performance. Dashboard access will resume shortly.',
+      'SamleyGuardOs is undergoing scheduled platform maintenance to improve operational performance. Dashboard access will resume shortly.',
   },
   {
     label: 'Database & Telemetry Upgrade (1h)',

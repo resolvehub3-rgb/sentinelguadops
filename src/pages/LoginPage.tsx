@@ -19,8 +19,8 @@ import { usePageMeta } from '../utils/seo';
 
 export function LoginPage() {
   usePageMeta(
-    'Sign In | Sentinel GuardOps',
-    'Sign in to your Sentinel GuardOps Company, Supervisor, Guard, or Platform Admin portal.',
+    'Sign In | SamleyGuardOs',
+    'Sign in to your SamleyGuardOs Company, Supervisor, Guard, or Platform Admin portal.',
     { noIndex: true },
   );
   const { loginWithCredentials } = useAuth();
@@ -85,7 +85,7 @@ export function LoginPage() {
               <BrandLogo compact size="lg" lightText={theme === 'dark'} />
             </div>
             <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Sign in to Sentinel GuardOps
+              Sign in to SamleyGuardOs
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               Company owners, supervisors, and guards sign in here
@@ -176,7 +176,7 @@ export function LoginPage() {
       </main>
 
       <footer className="text-center text-[11px] text-slate-500 dark:text-slate-500">
-        Samley Technologies · Sentinel GuardOps Security Operations Platform
+        Samley Technologies · SamleyGuardOs Security Operations Platform
       </footer>
     </div>
   );

@@ -8,19 +8,19 @@ import { usePageMeta } from '../../utils/seo';
 
 export function ContactPage() {
   usePageMeta(
-    'Contact Us | Sentinel GuardOps',
-    'Contact the Sentinel GuardOps team for security company onboarding, platform demonstrations, live deployment setup, or billing support.',
+    'Contact Support & Sales | SamleyGuardOs',
+    'Contact the SamleyGuardOs team for security company onboarding, platform demonstrations, live deployment setup, or billing support.',
     {
       canonicalPath: '/contact',
       keywords:
-        'contact Sentinel GuardOps, Samley Technologies support, security software onboarding Ghana',
+        'contact SamleyGuardOs, Samley Technologies support, security software onboarding Ghana',
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Contact', path: '/contact' },
       ],
       structuredData: {
         '@type': 'ContactPage',
-        name: 'Contact Sentinel GuardOps',
+        name: 'Contact SamleyGuardOs',
       },
     },
   );
@@ -84,7 +84,7 @@ export function ContactPage() {
               Let&apos;s Talk About Your Security Operations.
             </h1>
             <p className="mt-4 text-sm sm:text-base text-slate-300 leading-relaxed">
-              Have questions about deploying Sentinel GuardOps across your security locations or
+              Have questions about deploying SamleyGuardOs across your security locations or
               setting up your company subscription? Send us an inquiry below.
             </p>
           </ScrollReveal>

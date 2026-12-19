@@ -221,7 +221,7 @@ export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
     stepNumber: '01',
     title: 'Register Your Company',
     summary:
-      'Create your Sentinel GuardOps company account and initialize your private operational workspace.',
+      'Create your SamleyGuardOs company account and initialize your private operational workspace.',
     bullets: [
       'Submit your security company name, primary contact details, and credentials',
       'Gain immediate access to your Company Operations Dashboard',
@@ -312,12 +312,12 @@ export const COMPLETE_PLAN_INCLUDES = [
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
-    question: 'What is Sentinel GuardOps?',
+    question: 'What is SamleyGuardOs?',
     answer:
-      'Sentinel GuardOps is a B2B security operations management platform developed by Samley Technologies. It equips private security companies with centralized dashboards for management, supervisors, and field guards to manage sites, attendance, occurrence books, incidents, and shift reports.',
+      'SamleyGuardOs is a B2B security operations management platform developed by Samley Technologies. It equips private security companies with centralized dashboards for management, supervisors, and field guards to manage sites, attendance, occurrence books, incidents, and shift reports.',
   },
   {
-    question: 'Who is Sentinel GuardOps designed for?',
+    question: 'Who is SamleyGuardOs designed for?',
     answer:
       'It is built specifically for private security companies, security company owners, operations managers, field supervisors, and deployed security guards managing commercial, residential, industrial, or institutional sites.',
   },
@@ -339,7 +339,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'How does the subscription pricing work?',
     answer:
-      'Sentinel GuardOps is offered under one clear plan: GH₵150 per month per security company. There are no confusing pricing tiers or complex per-guard fee calculations.',
+      'SamleyGuardOs is offered under one clear plan: GH₵150 per month per security company. There are no confusing pricing tiers or complex per-guard fee calculations.',
   },
   {
     question: 'Is GH₵150 per guard or per company?',
@@ -352,7 +352,7 @@ export const FAQ_ITEMS: FaqItem[] = [
       'Yes. Within your Company Management Dashboard you can register multiple client organizations, configure individual security locations and guard posts, and track attendance and incidents per site.',
   },
   {
-    question: 'Does Sentinel GuardOps work on smartphones and desktop computers?',
+    question: 'Does SamleyGuardOs work on smartphones and desktop computers?',
     answer:
       'Yes. The Company Management and Supervisor portals are optimized for desktop and laptop command screens while remaining responsive on tablets, and the Security Guard portal is purposefully engineered for smartphones.',
   },

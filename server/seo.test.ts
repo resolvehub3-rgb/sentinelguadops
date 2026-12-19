@@ -90,7 +90,7 @@ test('injectSeoIntoHtml updates canonical, OG tags, robots, and JSON-LD per rout
     pathname: '/pricing',
     origin: 'https://guardops.example.com',
   });
-  assert.match(pricingHtml, /<title>Pricing — GH₵150 \/ month \| Sentinel GuardOps<\/title>/);
+  assert.match(pricingHtml, /<title>Pricing — GH₵150 \/ month \| SamleyGuardOs<\/title>/);
   assert.match(pricingHtml, /<link rel="canonical" href="https:\/\/guardops\.example\.com\/pricing" \/>/);
   assert.match(pricingHtml, /<meta property="og:image" content="https:\/\/guardops\.example\.com\/og-sentinel-guardops\.jpg" \/>/);
   assert.match(pricingHtml, /"SoftwareApplication"/);
