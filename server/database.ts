@@ -21,6 +21,7 @@ import type {
   NotificationRecord,
   OccurrenceRecord,
   PlatformUserRecord,
+  PushSubscriptionRecord,
   ShiftReportRecord,
   SmsTransactionRecord,
   SosAlertRecord,
@@ -63,12 +64,15 @@ export interface GuardOpsDatabase {
   guardShiftHistory: GuardShiftHistoryItem[];
   smsTransactions: SmsTransactionRecord[];
   sosAlerts: SosAlertRecord[];
+  pushSubscriptions: PushSubscriptionRecord[];
   moolrePayments: MoolrePaymentRecord[];
   sessions?: Record<string, PersistedSessionRecord>;
   revokedSessionIds?: Record<string, number>;
   platformSettings: {
     superAdminPhone: string;
     sessionSecret?: string;
+    vapidPublicKey?: string;
+    vapidPrivateKey?: string;
   };
   incidentSeries: {
     today: Array<{ label: string; current: number; previous: number }>;
@@ -124,6 +128,7 @@ function createInitialDatabase(): GuardOpsDatabase {
     guardShiftHistory: [],
     smsTransactions: [],
     sosAlerts: [],
+    pushSubscriptions: [],
     moolrePayments: [],
     sessions: {},
     revokedSessionIds: {},
@@ -239,6 +244,9 @@ function hydrateDatabasePayload(
     smsTransactions:
       parsed.smsTransactions ?? fallback.smsTransactions,
     sosAlerts: parsed.sosAlerts ?? fallback.sosAlerts,
+    pushSubscriptions: Array.isArray(parsed.pushSubscriptions)
+      ? parsed.pushSubscriptions
+      : fallback.pushSubscriptions,
     moolrePayments: parsed.moolrePayments ?? fallback.moolrePayments,
     sessions: pruneExpiredSessions(parsed.sessions),
     revokedSessionIds: pruneRevokedSessionIds(parsed.revokedSessionIds),
@@ -250,6 +258,12 @@ function hydrateDatabasePayload(
       sessionSecret:
         parsed.platformSettings?.sessionSecret ||
         fallback.platformSettings.sessionSecret,
+      vapidPublicKey:
+        parsed.platformSettings?.vapidPublicKey ||
+        fallback.platformSettings.vapidPublicKey,
+      vapidPrivateKey:
+        parsed.platformSettings?.vapidPrivateKey ||
+        fallback.platformSettings.vapidPrivateKey,
     },
   };
 }

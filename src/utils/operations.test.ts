@@ -992,6 +992,148 @@ test('validateAdminInvoiceInput and buildNextInvoiceId validate and prevent ID c
   assert.equal(ops.buildNextInvoiceId([], 2026), 'INV-2026-1101');
 });
 
+test('filterSosAlertsForSupervisor scopes alerts to company and supervisor (including unassigned)', async () => {
+  const ops = await import('./operations');
+  const alerts: import('../types/guardops').SosAlertRecord[] = [
+    {
+      id: 'sos-1',
+      companyId: 'comp-1',
+      guardId: 'g-1',
+      guardName: 'Guard A',
+      employeeId: 'GD-1',
+      guardPhone: '+233201111111',
+      locationId: 'l-1',
+      locationName: 'Gate A',
+      postName: 'Main',
+      supervisorId: 'sup-1',
+      supervisorName: 'Sup One',
+      coordSource: 'device',
+      status: 'Acknowledged',
+      triggeredAt: '2026-12-19T01:00:00.000Z',
+    },
+    {
+      id: 'sos-2',
+      companyId: 'comp-1',
+      guardId: 'g-2',
+      guardName: 'Guard B',
+      employeeId: 'GD-2',
+      guardPhone: '+233202222222',
+      locationId: 'l-2',
+      locationName: 'Gate B',
+      postName: 'Rear',
+      supervisorId: '',
+      supervisorName: '',
+      coordSource: 'station',
+      status: 'Active',
+      triggeredAt: '2026-12-19T02:00:00.000Z',
+    },
+    {
+      id: 'sos-3',
+      companyId: 'comp-1',
+      guardId: 'g-3',
+      guardName: 'Guard C',
+      employeeId: 'GD-3',
+      guardPhone: '+233203333333',
+      locationId: 'l-3',
+      locationName: 'Gate C',
+      postName: 'East',
+      supervisorId: 'sup-2',
+      supervisorName: 'Sup Two',
+      coordSource: 'device',
+      status: 'Active',
+      triggeredAt: '2026-12-19T03:00:00.000Z',
+    },
+    {
+      id: 'sos-4',
+      companyId: 'comp-2',
+      guardId: 'g-4',
+      guardName: 'Guard D',
+      employeeId: 'GD-4',
+      guardPhone: '+233204444444',
+      locationId: 'l-4',
+      locationName: 'Other Co',
+      postName: 'HQ',
+      supervisorId: 'sup-1',
+      supervisorName: 'Sup One',
+      coordSource: 'device',
+      status: 'Active',
+      triggeredAt: '2026-12-19T04:00:00.000Z',
+    },
+  ];
 
+  const scoped = ops.filterSosAlertsForSupervisor(alerts, 'sup-1', 'comp-1');
+  assert.deepEqual(scoped.map((a) => a.id), ['sos-2', 'sos-1']);
+});
 
+test('resolveSosSmsTargets and selectSosPushRecipientIds notify both owner and supervisor without duplicates', async () => {
+  const ops = await import('./operations');
 
+  const smsTargets = ops.resolveSosSmsTargets({
+    supervisor: { name: 'Sup One', phone: '0245550111' },
+    company: { name: 'Shield Co', contactPerson: 'Owner Name', contactPhone: '+233245550222' },
+    companyOwnerUsers: [
+      { name: 'Owner Duplicate', phone: '0245550222' },
+      { name: 'Co-Owner', phone: '+233245550333' },
+    ],
+  });
+  assert.deepEqual(
+    smsTargets.map((t) => [t.role, t.phone]),
+    [
+      ['supervisor', '+233245550111'],
+      ['company', '+233245550222'],
+      ['company', '+233245550333'],
+    ],
+  );
+
+  // Unassigned guard falls back to company supervisors plus owner
+  const fallbackTargets = ops.resolveSosSmsTargets({
+    supervisor: null,
+    company: { name: 'Shield Co', contactPerson: 'Owner Name', contactPhone: '0245550222' },
+    fallbackSupervisors: [{ name: 'Sup Backup', phone: '0245550444' }],
+  });
+  assert.deepEqual(
+    fallbackTargets.map((t) => [t.role, t.phone]),
+    [
+      ['supervisor', '+233245550444'],
+      ['company', '+233245550222'],
+    ],
+  );
+
+  const pushIds = ops.selectSosPushRecipientIds({
+    companyId: 'comp-1',
+    alertSupervisorId: 'sup-1',
+    users: [
+      { id: 'own-1', role: 'company', companyId: 'comp-1' },
+      { id: 'sup-1', role: 'supervisor', companyId: 'comp-1' },
+      { id: 'sup-2', role: 'supervisor', companyId: 'comp-1' },
+      { id: 'guard-1', role: 'guard', companyId: 'comp-1' },
+      { id: 'own-other', role: 'company', companyId: 'comp-2' },
+    ],
+  });
+  assert.deepEqual(pushIds, ['own-1', 'sup-1']);
+});
+
+test('validatePushSubscriptionInput enforces HTTPS endpoint and valid keys', async () => {
+  const ops = await import('./operations');
+  assert.equal(ops.validatePushSubscriptionInput(null).valid, false);
+  assert.equal(
+    ops.validatePushSubscriptionInput({
+      endpoint: 'http://push.example.com/sub',
+      keys: { p256dh: 'a'.repeat(24), auth: 'b'.repeat(12) },
+    }).valid,
+    false,
+  );
+  assert.equal(
+    ops.validatePushSubscriptionInput({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/abc123',
+      keys: { p256dh: 'short', auth: 'b'.repeat(12) },
+    }).valid,
+    false,
+  );
+  const valid = ops.validatePushSubscriptionInput({
+    endpoint: 'https://fcm.googleapis.com/fcm/send/abc123',
+    keys: { p256dh: 'B'.repeat(40), auth: 'A'.repeat(16) },
+  });
+  assert.equal(valid.valid, true);
+  assert.equal(ops.formatSosElapsed('2026-12-19T02:00:00.000Z', new Date('2026-12-19T02:02:15.000Z').getTime()), '2m 15s ago');
+});

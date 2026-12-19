@@ -28,8 +28,6 @@ import {
   Siren,
   UserCheck,
   Users,
-  Volume2,
-  VolumeX,
   ArrowRight,
 } from 'lucide-react';
 import {
@@ -48,6 +46,7 @@ import { OperationsMap } from '../../components/common/OperationsMap';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { UserAvatar } from '../../components/common/UserAvatar';
 import { EmptyState, LoadingSkeleton } from '../../components/common/EmptyState';
+import { SosSirenBanner } from '../../components/common/SosSirenBanner';
 import { CompanyLockAndBillingGate } from '../../components/company/CompanyLockAndBillingGate';
 import { CompanySubpages } from './CompanySubpages';
 import { apiRequest } from '../../services/api';
@@ -108,18 +107,6 @@ interface CompanyOverviewPayload {
   smsTransactions: SmsTransactionRecord[];
   sosAlerts: SosAlertRecord[];
   smsGatewayConfigured: boolean;
-}
-
-function formatSosElapsed(triggeredIso: string, nowMs: number): string {
-  const start = new Date(triggeredIso).getTime();
-  if (Number.isNaN(start)) return 'Just now';
-  const secs = Math.max(0, Math.floor((nowMs - start) / 1000));
-  if (secs < 60) return `${secs}s ago`;
-  const mins = Math.floor(secs / 60);
-  const remSecs = secs % 60;
-  if (mins < 60) return `${mins}m ${remSecs}s ago`;
-  const hrs = Math.floor(mins / 60);
-  return `${hrs}h ${mins % 60}m ago`;
 }
 
 function describeSmsOutcome(dispatches: SmsTransactionRecord[]): string {
@@ -410,6 +397,27 @@ export function CompanyPortal() {
     return () => window.clearInterval(timer);
   }, [openSosAlerts.length]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('sosAlertId')) {
+      setSirenMuted(false);
+      void unlockSirenAudio();
+    }
+  }, [location.search, unlockSirenAudio]);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data && event.data.type === 'SOS_NOTIFICATION_CLICK') {
+        setSirenMuted(false);
+        void unlockSirenAudio();
+        void loadData();
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
+  }, [loadData, unlockSirenAudio]);
+
   const handleAcknowledgeSos = async (alertId: string) => {
     setSosBusyId(alertId);
     try {
@@ -673,6 +681,7 @@ export function CompanyPortal() {
       onNavigate={setActiveRoute}
       notifications={notifications}
       onMarkNotificationRead={(id) => void handleMarkNotificationRead(id)}
+      showPushAlerts
     >
       {/* 10-Day Subscription Renewal Reminder Banner */}
       {data && !data.accessLock?.locked && data.accessLock?.needsRenewalSoon && activeRoute !== 'billing' && (
@@ -700,159 +709,27 @@ export function CompanyPortal() {
       )}
 
       {/* Active SOS Emergency Siren Banner */}
-      {openSosAlerts.length > 0 && (
-        <section
-          role="alert"
-          aria-live="assertive"
-          className={`mb-5 rounded-2xl border-2 p-4 sm:p-5 shadow-lg transition-colors ${
-            sirenShouldPlay
-              ? 'border-red-500 bg-red-950/95 text-white shadow-red-600/30'
-              : 'border-amber-500/80 bg-amber-950/90 text-white shadow-amber-500/20'
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/15">
-            <div className="flex items-center gap-3">
-              <div
-                className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
-                  sirenShouldPlay ? 'bg-red-600 animate-pulse' : 'bg-amber-600'
-                }`}
-              >
-                <Siren className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm sm:text-base font-extrabold uppercase tracking-wide">
-                    {sirenShouldPlay ? 'SOS PANIC SIREN ACTIVE' : 'SOS ALERT ACKNOWLEDGED'}
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-bold">
-                    {openSosAlerts.length} Active {openSosAlerts.length === 1 ? 'Emergency' : 'Emergencies'}
-                  </span>
-                  {sirenShouldPlay && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-600 text-[10px] font-bold uppercase">
-                      <Radio className="w-3 h-3 animate-ping" />
-                      {sirenSounding ? 'Siren Sounding' : sirenMuted ? 'Siren Muted' : 'Audio Ready'}
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-red-100/90 mt-0.5">
-                  Instant geo-broadcast received from field guard panic button. Dispatch supervisor or backup immediately.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {sirenShouldPlay && sirenAudioBlocked && !sirenMuted && (
-                <button
-                  type="button"
-                  onClick={() => void unlockSirenAudio()}
-                  className="px-3 py-2 rounded-lg bg-white text-red-700 hover:bg-red-50 text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
-                >
-                  <Volume2 className="w-4 h-4" />
-                  Enable Siren Audio
-                </button>
-              )}
-              {sirenShouldPlay && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (sirenMuted) {
-                      setSirenMuted(false);
-                      void unlockSirenAudio();
-                    } else {
-                      setSirenMuted(true);
-                    }
-                  }}
-                  className="px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5"
-                >
-                  {sirenMuted ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-                  {sirenMuted ? 'Unmute Siren' : 'Mute Siren'}
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="mt-3 space-y-2.5">
-            {openSosAlerts.map((alert) => (
-              <div
-                key={alert.id}
-                className="rounded-xl bg-black/30 border border-white/15 p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-extrabold text-white">{alert.guardName}</span>
-                    <span className="font-mono-tabular text-[11px] px-1.5 py-0.5 rounded bg-white/10 text-red-100">
-                      {alert.employeeId}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                        alert.status === 'Active'
-                          ? 'bg-red-600 text-white animate-pulse'
-                          : 'bg-amber-500 text-slate-950'
-                      }`}
-                    >
-                      {alert.status}
-                    </span>
-                    <span className="text-[11px] text-red-200 font-mono-tabular">
-                      {formatSosElapsed(alert.triggeredAt, sosNowMs)}
-                    </span>
-                  </div>
-                  <p className="text-xs text-red-100">
-                    Station: <span className="font-semibold text-white">{alert.locationName} · {alert.postName}</span> · Supervisor: <span className="font-semibold text-white">{alert.supervisorName}</span>
-                  </p>
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-red-100/90">
-                    <span className="inline-flex items-center gap-1 font-mono-tabular">
-                      <MapPin className="w-3.5 h-3.5 text-red-300" />
-                      {alert.latitude !== undefined && alert.longitude !== undefined
-                        ? `${alert.latitude.toFixed(5)}, ${alert.longitude.toFixed(5)} (${alert.coordSource === 'device' ? 'Live GPS' : 'Station Pin'}${alert.accuracyMeters ? ` ±${alert.accuracyMeters}m` : ''})`
-                        : 'GPS coordinates unavailable'}
-                    </span>
-                    {alert.guardPhone && (
-                      <span className="inline-flex items-center gap-1 font-mono-tabular">
-                        <Phone className="w-3 h-3 text-red-300" />
-                        {alert.guardPhone}
-                      </span>
-                    )}
-                  </div>
-                  {alert.note && (
-                    <p className="text-xs bg-red-900/60 border border-red-400/30 rounded-lg px-2.5 py-1.5 text-white mt-1">
-                      &ldquo;{alert.note}&rdquo;
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleLocateSosGuard(alert)}
-                    className="px-3 py-2 rounded-lg bg-white text-slate-900 hover:bg-slate-100 text-xs font-extrabold flex items-center gap-1.5"
-                  >
-                    <MapPin className="w-3.5 h-3.5 text-red-600" />
-                    Locate on Live Map
-                  </button>
-                  {alert.status === 'Active' && (
-                    <button
-                      type="button"
-                      disabled={sosBusyId === alert.id}
-                      onClick={() => void handleAcknowledgeSos(alert.id)}
-                      className="px-3 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold disabled:opacity-60"
-                    >
-                      {sosBusyId === alert.id ? 'Updating...' : 'Acknowledge & Silence'}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={sosBusyId === alert.id}
-                    onClick={() => void handleResolveSos(alert.id)}
-                    className="px-3 py-2 rounded-lg bg-[#10A878] hover:bg-[#0E9369] text-white text-xs font-extrabold disabled:opacity-60"
-                  >
-                    Resolve SOS
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      <SosSirenBanner
+        openAlerts={openSosAlerts}
+        sirenShouldPlay={sirenShouldPlay}
+        sirenSounding={sirenSounding}
+        sirenMuted={sirenMuted}
+        sirenAudioBlocked={sirenAudioBlocked}
+        sosNowMs={sosNowMs}
+        busyAlertId={sosBusyId}
+        onUnlockAudio={() => void unlockSirenAudio()}
+        onToggleMute={() => {
+          if (sirenMuted) {
+            setSirenMuted(false);
+            void unlockSirenAudio();
+          } else {
+            setSirenMuted(true);
+          }
+        }}
+        onAcknowledge={(alertId) => void handleAcknowledgeSos(alertId)}
+        onResolve={(alertId) => void handleResolveSos(alertId)}
+        onLocateOnMap={handleLocateSosGuard}
+      />
 
       {loading || !data ? (
         <LoadingSkeleton rows={6} />

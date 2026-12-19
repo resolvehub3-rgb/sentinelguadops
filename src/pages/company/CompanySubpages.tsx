@@ -25,6 +25,7 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { UserAvatar } from '../../components/common/UserAvatar';
 import { Modal } from '../../components/common/Modal';
 import { EmptyState } from '../../components/common/EmptyState';
+import { PushAlertButton } from '../../components/common/PushAlertButton';
 import { LocationAttendanceAnalyticsChart } from '../../components/company/LocationAttendanceAnalyticsChart';
 import { CompanyLockAndBillingGate } from '../../components/company/CompanyLockAndBillingGate';
 import { useToast } from '../../context/ToastContext';
@@ -2793,6 +2794,9 @@ export function CompanySubpages({
           </div>
         </form>
       </div>
+
+      {/* Closed-App SOS Alarm Push Notifications */}
+      <PushAlertButton variant="card" />
 
       {/* Guard Roster Settings: Edit & Delete Guards */}
       <div className={cardCls}>

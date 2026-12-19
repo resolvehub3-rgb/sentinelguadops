@@ -5,6 +5,7 @@ import path from 'node:path';
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import { WebSocketServer, WebSocket } from 'ws';
+import * as webpush from 'web-push';
 import { dbStore, hashPassword } from './server/database.ts';
 import {
   generateRobotsTxt,
@@ -29,11 +30,14 @@ import {
   computeSupervisorMetrics,
   evaluateCompanyAccessLock,
   filterOnDutyGuardsForLiveMap,
+  filterSosAlertsForSupervisor,
   isCompanyEligibleForRenewalReminder,
   isValidSmsPhoneNumber,
   normalizePhoneForSms,
   resolveShiftWindow,
+  resolveSosSmsTargets,
   sanitizeSosNote,
+  selectSosPushRecipientIds,
   sortSosAlertsByUrgency,
   validateAdminInvoiceInput,
   validateClientOnboardingInput,
@@ -44,6 +48,7 @@ import {
   validateMoolreCheckoutInput,
   validateOccurrenceInput,
   validatePasswordChangeInput,
+  validatePushSubscriptionInput,
   validateReportReviewAction,
   validateSelfPasswordSetupInput,
   validateShiftCloseInput,
@@ -61,6 +66,7 @@ import type {
   MaintenanceConfig,
   MoolrePaymentRecord,
   OccurrenceRecord,
+  PushSubscriptionRecord,
   ShiftReportRecord,
   SmsCategory,
   SmsDispatchStatus,
@@ -89,6 +95,117 @@ function getSessionSigningSecret(): string {
     };
   });
   return generated;
+}
+
+function getVapidKeys(): { publicKey: string; privateKey: string; subject: string } {
+  const envPublic = process.env.VAPID_PUBLIC_KEY?.trim();
+  const envPrivate = process.env.VAPID_PRIVATE_KEY?.trim();
+  const envSubject = process.env.VAPID_SUBJECT?.trim() || 'mailto:alerts@samleyguardos.com';
+  if (envPublic && envPrivate) {
+    return { publicKey: envPublic, privateKey: envPrivate, subject: envSubject };
+  }
+  const db = dbStore.read();
+  if (db.platformSettings?.vapidPublicKey && db.platformSettings?.vapidPrivateKey) {
+    return {
+      publicKey: db.platformSettings.vapidPublicKey,
+      privateKey: db.platformSettings.vapidPrivateKey,
+      subject: envSubject,
+    };
+  }
+  const generated = webpush.generateVAPIDKeys();
+  dbStore.mutate((mutDb) => {
+    mutDb.platformSettings = {
+      ...(mutDb.platformSettings ?? { superAdminPhone: '' }),
+      vapidPublicKey: generated.publicKey,
+      vapidPrivateKey: generated.privateKey,
+    };
+  });
+  return {
+    publicKey: generated.publicKey,
+    privateKey: generated.privateKey,
+    subject: envSubject,
+  };
+}
+
+function configureWebPush(): { publicKey: string; subject: string } {
+  const keys = getVapidKeys();
+  webpush.setVapidDetails(keys.subject, keys.publicKey, keys.privateKey);
+  return { publicKey: keys.publicKey, subject: keys.subject };
+}
+
+interface PushNotificationMessage {
+  type: 'sos' | 'sos_resolved' | 'sos_test';
+  title: string;
+  body: string;
+  tag: string;
+  sosAlertId?: string;
+  url?: string;
+  requireInteraction?: boolean;
+}
+
+async function sendWebPushToUsers(
+  targetUserIds: string[],
+  buildPayload: (sub: PushSubscriptionRecord) => PushNotificationMessage,
+): Promise<{ sent: number; failed: number; removed: number; recipients: number }> {
+  const uniqueIds = new Set(targetUserIds);
+  if (uniqueIds.size === 0) {
+    return { sent: 0, failed: 0, removed: 0, recipients: 0 };
+  }
+  const subs = (dbStore.read().pushSubscriptions ?? []).filter((s) => uniqueIds.has(s.userId));
+  if (subs.length === 0) {
+    return { sent: 0, failed: 0, removed: 0, recipients: 0 };
+  }
+
+  configureWebPush();
+  let sent = 0;
+  let failed = 0;
+  const expiredEndpoints = new Set<string>();
+
+  await Promise.all(
+    subs.map(async (sub) => {
+      try {
+        const message = buildPayload(sub);
+        await webpush.sendNotification(
+          {
+            endpoint: sub.endpoint,
+            keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth },
+          },
+          JSON.stringify(message),
+          {
+            TTL: message.type === 'sos_resolved' ? 60 : 300,
+            urgency: message.type === 'sos_resolved' ? 'normal' : 'high',
+          },
+        );
+        sent += 1;
+      } catch (err) {
+        const statusCode =
+          err && typeof err === 'object' && 'statusCode' in err
+            ? Number((err as { statusCode?: unknown }).statusCode)
+            : 0;
+        if (statusCode === 404 || statusCode === 410) {
+          expiredEndpoints.add(sub.endpoint);
+        } else {
+          failed += 1;
+          console.warn('Web push delivery failed:', err instanceof Error ? err.message : String(err));
+        }
+      }
+    }),
+  );
+
+  if (expiredEndpoints.size > 0) {
+    dbStore.mutate((db) => {
+      db.pushSubscriptions = (db.pushSubscriptions ?? []).filter(
+        (s) => !expiredEndpoints.has(s.endpoint),
+      );
+    });
+  }
+
+  return {
+    sent,
+    failed,
+    removed: expiredEndpoints.size,
+    recipients: subs.length,
+  };
 }
 
 function hydrateSessionsFromStore(): void {
@@ -3344,7 +3461,7 @@ export async function createConfiguredApp(
     const updated = dbStore.mutate((db) => {
       const alert = db.sosAlerts.find((a) => a.id === req.params.id && a.companyId === companyId);
       if (!alert) return null;
-      if (actorRole === 'supervisor' && alert.supervisorId !== actorId) {
+      if (actorRole === 'supervisor' && alert.supervisorId && alert.supervisorId !== actorId) {
         return 'forbidden' as const;
       }
       if (alert.status === 'Resolved') {
@@ -3380,7 +3497,7 @@ export async function createConfiguredApp(
     res.json({ alert: updated });
   });
 
-  app.post('/api/company/sos/:id/resolve', requireAuth, requireRole(['company', 'supervisor']), requireActiveCompanySubscription, (req: AuthedRequest, res) => {
+  app.post('/api/company/sos/:id/resolve', requireAuth, requireRole(['company', 'supervisor']), requireActiveCompanySubscription, async (req: AuthedRequest, res) => {
     const companyId = req.authUser!.companyId ?? '';
     const actorRole = req.authUser!.role;
     const actorId = req.authUser!.id;
@@ -3390,7 +3507,7 @@ export async function createConfiguredApp(
     const updated = dbStore.mutate((db) => {
       const alert = db.sosAlerts.find((a) => a.id === req.params.id && a.companyId === companyId);
       if (!alert) return null;
-      if (actorRole === 'supervisor' && alert.supervisorId !== actorId) {
+      if (actorRole === 'supervisor' && alert.supervisorId && alert.supervisorId !== actorId) {
         return 'forbidden' as const;
       }
       alert.status = 'Resolved';
@@ -3427,7 +3544,130 @@ export async function createConfiguredApp(
       return;
     }
     broadcastEvent('sos:updated', updated);
+
+    const recipientIds = selectSosPushRecipientIds({
+      companyId: updated.companyId,
+      alertSupervisorId: updated.supervisorId,
+      users: dbStore.read().users,
+    });
+    void sendWebPushToUsers(recipientIds, () => ({
+      type: 'sos_resolved',
+      title: 'SOS Resolved',
+      body: `SOS alert for ${updated.guardName} was resolved by ${actorName}.`,
+      tag: `sos-${updated.id}`,
+      sosAlertId: updated.id,
+      requireInteraction: false,
+    }));
+
     res.json({ alert: updated });
+  });
+
+  // =========================================================================
+  // WEB PUSH ALARM SUBSCRIPTION APIs (Owner & Supervisor closed-app alerts)
+  // =========================================================================
+  app.get('/api/push/vapid-public-key', requireAuth, requireRole(['company', 'supervisor']), (_req: AuthedRequest, res) => {
+    const keys = getVapidKeys();
+    res.json({ publicKey: keys.publicKey, configured: Boolean(keys.publicKey) });
+  });
+
+  app.get('/api/push/status', requireAuth, requireRole(['company', 'supervisor']), (req: AuthedRequest, res) => {
+    const userId = req.authUser!.id;
+    const endpoint = typeof req.query.endpoint === 'string' ? req.query.endpoint.trim() : '';
+    const db = dbStore.read();
+    const userSubs = (db.pushSubscriptions ?? []).filter((s) => s.userId === userId);
+    const matchesDevice = endpoint
+      ? userSubs.some((s) => s.endpoint === endpoint)
+      : userSubs.length > 0;
+    const keys = getVapidKeys();
+    res.json({
+      subscribed: matchesDevice,
+      subscriptionCount: userSubs.length,
+      publicKey: keys.publicKey,
+    });
+  });
+
+  app.post('/api/push/subscribe', requireAuth, requireRole(['company', 'supervisor']), (req: AuthedRequest, res) => {
+    const validation = validatePushSubscriptionInput(req.body);
+    if (!validation.valid) {
+      res.status(400).json({ error: validation.error });
+      return;
+    }
+
+    const user = req.authUser!;
+    const nowIso = new Date().toISOString();
+    const userAgent =
+      typeof req.headers['user-agent'] === 'string'
+        ? req.headers['user-agent'].slice(0, 180)
+        : undefined;
+
+    const record = dbStore.mutate((db) => {
+      db.pushSubscriptions = Array.isArray(db.pushSubscriptions) ? db.pushSubscriptions : [];
+      const existing = db.pushSubscriptions.find((s) => s.endpoint === validation.endpoint);
+      if (existing) {
+        existing.userId = user.id;
+        existing.role = user.role;
+        existing.companyId = user.companyId;
+        existing.keys = validation.keys;
+        existing.userAgent = userAgent;
+        existing.updatedAt = nowIso;
+        return existing;
+      }
+      const created: PushSubscriptionRecord = {
+        id: `push-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
+        userId: user.id,
+        role: user.role,
+        companyId: user.companyId,
+        endpoint: validation.endpoint,
+        keys: validation.keys,
+        userAgent,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      db.pushSubscriptions.push(created);
+      return created;
+    });
+
+    const subscriptionCount = (dbStore.read().pushSubscriptions ?? []).filter(
+      (s) => s.userId === user.id,
+    ).length;
+
+    res.status(201).json({
+      subscribed: true,
+      subscriptionId: record.id,
+      subscriptionCount,
+    });
+  });
+
+  app.post('/api/push/unsubscribe', requireAuth, requireRole(['company', 'supervisor']), (req: AuthedRequest, res) => {
+    const endpoint = typeof (req.body as { endpoint?: unknown })?.endpoint === 'string'
+      ? (req.body as { endpoint: string }).endpoint.trim()
+      : '';
+    const userId = req.authUser!.id;
+    const removedCount = dbStore.mutate((db) => {
+      const before = (db.pushSubscriptions ?? []).length;
+      db.pushSubscriptions = (db.pushSubscriptions ?? []).filter((s) => {
+        if (s.userId !== userId) return true;
+        if (!endpoint) return false;
+        return s.endpoint !== endpoint;
+      });
+      return before - db.pushSubscriptions.length;
+    });
+
+    res.json({ unsubscribed: true, removedCount });
+  });
+
+  app.post('/api/push/test', requireAuth, requireRole(['company', 'supervisor']), async (req: AuthedRequest, res) => {
+    const user = req.authUser!;
+    const portalPath = user.role === 'supervisor' ? '/supervisor' : '/company';
+    const result = await sendWebPushToUsers([user.id], () => ({
+      type: 'sos_test',
+      title: 'Test Alarm Active — SamleyGuardOs',
+      body: 'Background SOS alarm notifications are enabled on this device.',
+      tag: `sos-test-${user.id}`,
+      url: portalPath,
+      requireInteraction: false,
+    }));
+    res.json(result);
   });
 
   app.post('/api/announcements', requireAuth, requireRole(['company', 'supervisor']), requireActiveCompanySubscription, (req: AuthedRequest, res) => {
@@ -3538,6 +3778,7 @@ export async function createConfiguredApp(
         schedules: [],
         attendance: [],
         announcements: [],
+        sosAlerts: [],
       });
       return;
     }
@@ -3550,6 +3791,7 @@ export async function createConfiguredApp(
     const schedules = db.schedules.filter((s) => s.supervisorId === supId);
     const assignedGuardIds = new Set(assignedGuards.map((g) => g.id));
     const attendance = db.attendance.filter((a) => assignedGuardIds.has(a.guardId));
+    const sosAlerts = filterSosAlertsForSupervisor(db.sosAlerts, supId, companyId);
     const kpis = computeSupervisorMetrics(
       db.guards,
       db.incidents,
@@ -3570,6 +3812,7 @@ export async function createConfiguredApp(
       schedules,
       attendance,
       announcements: db.announcements.filter((a) => a.companyId === companyId),
+      sosAlerts,
     });
   });
 
@@ -4141,11 +4384,29 @@ export async function createConfiguredApp(
         tone: 'critical',
       });
 
+      const companyOwnerUsers = db.users
+        .filter((u) => u.companyId === guard.companyId && u.role === 'company')
+        .map((u) => ({ id: u.id, name: u.name, phone: u.phone }));
+      const fallbackSupervisors = supervisor
+        ? []
+        : db.supervisors
+            .filter((s) => s.companyId === guard.companyId)
+            .map((s) => ({ name: s.name, phone: s.phone }));
+      const pushRecipientIds = selectSosPushRecipientIds({
+        companyId: guard.companyId,
+        alertSupervisorId: guard.supervisorId,
+        users: db.users,
+      });
+
       return {
         alert,
         guard,
         incident,
         supervisor,
+        company,
+        companyOwnerUsers,
+        fallbackSupervisors,
+        pushRecipientIds,
         companyName: company?.name ?? 'SamleyGuardOs',
         coordText,
       };
@@ -4162,23 +4423,48 @@ export async function createConfiguredApp(
     broadcastEvent('incident:created', result.incident);
     broadcastEvent('sos:triggered', result.alert);
 
-    let smsDispatch: SmsTransactionRecord | null = null;
-    if (result.supervisor?.phone && isValidSmsPhoneNumber(result.supervisor.phone)) {
-      smsDispatch = await dispatchRealTimeSms({
-        companyId: result.alert.companyId,
-        recipientName: result.supervisor.name,
-        recipientRole: 'supervisor',
-        to: result.supervisor.phone,
-        category: 'sos_alert',
-        message: `EMERGENCY SOS: ${result.alert.guardName} (${result.alert.employeeId}) triggered panic alert at ${result.alert.locationName} (${result.alert.postName}). ${result.coordText}.${note ? ` Note: ${note}` : ''}`,
-      });
-    }
+    const smsMessage = `EMERGENCY SOS: ${result.alert.guardName} (${result.alert.employeeId}) triggered panic alert at ${result.alert.locationName} (${result.alert.postName}). ${result.coordText}.${note ? ` Note: ${note}` : ''}`;
+
+    const smsTargets = resolveSosSmsTargets({
+      supervisor: result.supervisor,
+      company: result.company,
+      companyOwnerUsers: result.companyOwnerUsers,
+      fallbackSupervisors: result.fallbackSupervisors,
+    });
+
+    const smsDispatches: SmsTransactionRecord[] = await Promise.all(
+      smsTargets.map((target) =>
+        dispatchRealTimeSms({
+          companyId: result.alert.companyId,
+          recipientName: target.name,
+          recipientRole: target.role,
+          to: target.phone,
+          category: 'sos_alert',
+          message: smsMessage,
+        }),
+      ),
+    );
+
+    const pushDispatch = await sendWebPushToUsers(result.pushRecipientIds, (sub) => {
+      const portalBase = sub.role === 'supervisor' ? '/supervisor' : '/company';
+      return {
+        type: 'sos',
+        title: `SOS PANIC ALERT — ${result.alert.guardName}`,
+        body: `${result.alert.locationName} (${result.alert.postName}) · ${result.coordText}${note ? ` · ${note}` : ''}`,
+        tag: `sos-${result.alert.id}`,
+        sosAlertId: result.alert.id,
+        url: `${portalBase}?sosAlertId=${encodeURIComponent(result.alert.id)}`,
+        requireInteraction: true,
+      };
+    });
 
     res.status(201).json({
       alert: result.alert,
       guard: result.guard,
       incident: result.incident,
-      smsDispatch,
+      smsDispatch: smsDispatches[0] ?? null,
+      smsDispatches,
+      pushDispatch,
     });
   });
 

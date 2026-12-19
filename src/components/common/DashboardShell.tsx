@@ -13,6 +13,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BrandLogo } from './BrandLogo';
+import { PushAlertButton } from './PushAlertButton';
 import { PWAInstallButton } from './PWAInstallButton';
 import {
   EASE_ARCHITECTURAL,
@@ -45,6 +46,7 @@ interface DashboardShellProps {
   onNavigate: (routeId: string) => void;
   notifications: NotificationRecord[];
   onMarkNotificationRead: (id: string) => void;
+  showPushAlerts?: boolean;
   children: React.ReactNode;
 }
 
@@ -57,6 +59,7 @@ export function DashboardShell({
   onNavigate,
   notifications,
   onMarkNotificationRead,
+  showPushAlerts = false,
   children,
 }: DashboardShellProps) {
   const { user, logout } = useAuth();
@@ -241,6 +244,7 @@ export function DashboardShell({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {showPushAlerts && <PushAlertButton variant="header" />}
             <div className="hidden sm:block">
               <PWAInstallButton variant="dark" />
             </div>

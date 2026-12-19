@@ -532,6 +532,130 @@ export function sanitizeSosNote(rawNote: unknown): string | undefined {
   return cleaned.slice(0, 280);
 }
 
+export function filterSosAlertsForSupervisor(
+  alerts: SosAlertRecord[],
+  supervisorId: string,
+  companyId: string,
+): SosAlertRecord[] {
+  if (!companyId || !supervisorId) return [];
+  return sortSosAlertsByUrgency(
+    alerts.filter(
+      (alert) =>
+        alert.companyId === companyId &&
+        (!alert.supervisorId || alert.supervisorId === supervisorId),
+    ),
+  );
+}
+
+export interface SosSmsTarget {
+  name: string;
+  role: 'supervisor' | 'company';
+  phone: string;
+}
+
+export function resolveSosSmsTargets(input: {
+  supervisor?: { name: string; phone?: string } | null;
+  company?: { name: string; contactPerson?: string; contactPhone?: string } | null;
+  companyOwnerUsers?: Array<{ name: string; phone?: string }>;
+  fallbackSupervisors?: Array<{ name: string; phone?: string }>;
+}): SosSmsTarget[] {
+  const targets: SosSmsTarget[] = [];
+  const seenPhones = new Set<string>();
+
+  const pushIfValid = (name: string, role: 'supervisor' | 'company', rawPhone?: string) => {
+    if (!rawPhone || !isValidSmsPhoneNumber(rawPhone)) return;
+    const normalized = normalizePhoneForSms(rawPhone);
+    if (seenPhones.has(normalized)) return;
+    seenPhones.add(normalized);
+    targets.push({ name: name.trim() || (role === 'company' ? 'Company Owner' : 'Supervisor'), role, phone: normalized });
+  };
+
+  if (input.supervisor) {
+    pushIfValid(input.supervisor.name, 'supervisor', input.supervisor.phone);
+  } else if (input.fallbackSupervisors) {
+    for (const sup of input.fallbackSupervisors) {
+      pushIfValid(sup.name, 'supervisor', sup.phone);
+    }
+  }
+
+  if (input.company?.contactPhone) {
+    pushIfValid(
+      input.company.contactPerson || input.company.name || 'Company Owner',
+      'company',
+      input.company.contactPhone,
+    );
+  }
+
+  if (input.companyOwnerUsers) {
+    for (const owner of input.companyOwnerUsers) {
+      pushIfValid(owner.name || 'Company Owner', 'company', owner.phone);
+    }
+  }
+
+  return targets;
+}
+
+export function selectSosPushRecipientIds(input: {
+  companyId: string;
+  alertSupervisorId?: string;
+  users: Array<{ id: string; role: string; companyId?: string }>;
+}): string[] {
+  const ids = new Set<string>();
+  for (const user of input.users) {
+    if (user.companyId !== input.companyId) continue;
+    if (user.role === 'company') {
+      ids.add(user.id);
+    } else if (
+      user.role === 'supervisor' &&
+      (!input.alertSupervisorId || user.id === input.alertSupervisorId)
+    ) {
+      ids.add(user.id);
+    }
+  }
+  return Array.from(ids);
+}
+
+export function validatePushSubscriptionInput(raw: unknown):
+  | { valid: true; endpoint: string; keys: { p256dh: string; auth: string } }
+  | { valid: false; error: string } {
+  if (!raw || typeof raw !== 'object') {
+    return { valid: false, error: 'Push subscription payload is required.' };
+  }
+  const obj = raw as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
+  if (typeof obj.endpoint !== 'string' || !obj.endpoint.trim()) {
+    return { valid: false, error: 'Subscription endpoint is required.' };
+  }
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(obj.endpoint.trim());
+  } catch {
+    return { valid: false, error: 'Subscription endpoint must be a valid URL.' };
+  }
+  if (parsedUrl.protocol !== 'https:') {
+    return { valid: false, error: 'Subscription endpoint must use HTTPS.' };
+  }
+  const p256dh = typeof obj.keys?.p256dh === 'string' ? obj.keys.p256dh.trim() : '';
+  const auth = typeof obj.keys?.auth === 'string' ? obj.keys.auth.trim() : '';
+  if (!p256dh || !auth || p256dh.length < 16 || auth.length < 8) {
+    return { valid: false, error: 'Valid push encryption keys are required.' };
+  }
+  return {
+    valid: true,
+    endpoint: parsedUrl.toString(),
+    keys: { p256dh, auth },
+  };
+}
+
+export function formatSosElapsed(triggeredAtIso: string, nowMs: number): string {
+  const diffSec = Math.max(0, Math.floor((nowMs - new Date(triggeredAtIso).getTime()) / 1000));
+  if (diffSec < 60) return `${diffSec}s ago`;
+  const mins = Math.floor(diffSec / 60);
+  const remSecs = diffSec % 60;
+  if (mins < 60) return `${mins}m ${remSecs}s ago`;
+  const hrs = Math.floor(mins / 60);
+  return `${hrs}h ${mins % 60}m ago`;
+}
+
 export function resolveShiftWindow(shiftType: 'Day' | 'Evening' | 'Night'): string {
   if (shiftType === 'Night') return '10:00 PM - 06:00 AM';
   if (shiftType === 'Evening') return '02:00 PM - 10:00 PM';

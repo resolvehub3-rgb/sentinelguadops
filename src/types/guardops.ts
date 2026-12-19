@@ -507,5 +507,17 @@ export interface SosAlertRecord {
   resolvedBy?: string;
 }
 
-
-
+export interface PushSubscriptionRecord {
+  id: string;
+  userId: string;
+  role: UserRole;
+  companyId?: string;
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  userAgent?: string;
+  createdAt: string;
+  updatedAt: string;
+}

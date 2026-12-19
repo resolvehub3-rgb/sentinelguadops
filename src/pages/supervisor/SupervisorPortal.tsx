@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   AlertTriangle,
   Bell,
@@ -31,11 +32,19 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { UserAvatar } from '../../components/common/UserAvatar';
 import { Modal } from '../../components/common/Modal';
 import { EmptyState, LoadingSkeleton } from '../../components/common/EmptyState';
+import { PushAlertButton } from '../../components/common/PushAlertButton';
+import { SosSirenBanner } from '../../components/common/SosSirenBanner';
 import { ReportReviewModal } from './ReportReviewModal';
 import { apiRequest } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useRealtime } from '../../context/RealtimeContext';
 import { useToast } from '../../context/ToastContext';
+import { useSosSiren } from '../../hooks/useSosSiren';
+import {
+  isSosAlertOpen,
+  shouldSoundSosSiren,
+  sortSosAlertsByUrgency,
+} from '../../utils/operations';
 import { usePageMeta } from '../../utils/seo';
 import type {
   AnnouncementRecord,
@@ -49,6 +58,7 @@ import type {
   NotificationRecord,
   OccurrenceRecord,
   ShiftReportRecord,
+  SosAlertRecord,
 } from '../../types/guardops';
 import type { SupervisorKpiSummary } from '../../utils/operations';
 
@@ -64,6 +74,7 @@ interface SupervisorOverviewPayload {
   schedules: DutyScheduleRecord[];
   attendance: AttendanceRecord[];
   announcements: AnnouncementRecord[];
+  sosAlerts: SosAlertRecord[];
 }
 
 export function SupervisorPortal() {
@@ -74,10 +85,14 @@ export function SupervisorPortal() {
   );
   const { logout } = useAuth();
   const { showToast } = useToast();
+  const location = useLocation();
   const [activeRoute, setActiveRoute] = useState('dashboard');
   const [data, setData] = useState<SupervisorOverviewPayload | null>(null);
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [sirenMuted, setSirenMuted] = useState(false);
+  const [sosBusyId, setSosBusyId] = useState<string | null>(null);
+  const [sosNowMs, setSosNowMs] = useState(() => Date.now());
 
   const [guardSearch, setGuardSearch] = useState('');
   const [guardFilter, setGuardFilter] = useState('all');
@@ -129,6 +144,62 @@ export function SupervisorPortal() {
       return;
     }
 
+    if (event === 'sos:triggered' && payload && typeof payload === 'object') {
+      const alert = payload as SosAlertRecord;
+      const supId = data?.supervisor?.id;
+      const compId = data?.supervisor?.companyId;
+      if (compId && alert.companyId !== compId) return;
+      if (supId && alert.supervisorId && alert.supervisorId !== supId) return;
+      setData((prev) => {
+        if (!prev) return prev;
+        const current = prev.sosAlerts ?? [];
+        const exists = current.some((item) => item.id === alert.id);
+        const nextAlerts = sortSosAlertsByUrgency(
+          exists
+            ? current.map((item) => (item.id === alert.id ? alert : item))
+            : [alert, ...current],
+        );
+        return {
+          ...prev,
+          sosAlerts: nextAlerts,
+        };
+      });
+      setSirenMuted(false);
+      showToast({
+        title: `SOS PANIC ALERT — ${alert.guardName}`,
+        description: `${alert.locationName} (${alert.postName})${
+          alert.latitude !== undefined && alert.longitude !== undefined
+            ? ` · ${alert.latitude.toFixed(5)}, ${alert.longitude.toFixed(5)}`
+            : ''
+        }`,
+        tone: 'error',
+      });
+      return;
+    }
+
+    if (event === 'sos:updated' && payload && typeof payload === 'object') {
+      const updatedAlert = payload as SosAlertRecord;
+      const supId = data?.supervisor?.id;
+      const compId = data?.supervisor?.companyId;
+      if (compId && updatedAlert.companyId !== compId) return;
+      if (supId && updatedAlert.supervisorId && updatedAlert.supervisorId !== supId) return;
+      setData((prev) => {
+        if (!prev) return prev;
+        const current = prev.sosAlerts ?? [];
+        const exists = current.some((item) => item.id === updatedAlert.id);
+        const nextAlerts = sortSosAlertsByUrgency(
+          exists
+            ? current.map((item) => (item.id === updatedAlert.id ? updatedAlert : item))
+            : [updatedAlert, ...current],
+        );
+        return {
+          ...prev,
+          sosAlerts: nextAlerts,
+        };
+      });
+      return;
+    }
+
     if (
       event === 'ws:reconnected' ||
       event === 'company:updated' ||
@@ -147,6 +218,114 @@ export function SupervisorPortal() {
       void loadData();
     }
   });
+
+  const openSosAlerts = useMemo(
+    () => sortSosAlertsByUrgency((data?.sosAlerts ?? []).filter(isSosAlertOpen)),
+    [data?.sosAlerts],
+  );
+
+  const sirenShouldPlay = useMemo(
+    () => shouldSoundSosSiren(data?.sosAlerts ?? []),
+    [data?.sosAlerts],
+  );
+
+  const {
+    sounding: sirenSounding,
+    audioBlocked: sirenAudioBlocked,
+    unlockAudio: unlockSirenAudio,
+  } = useSosSiren({
+    active: sirenShouldPlay,
+    muted: sirenMuted,
+  });
+
+  useEffect(() => {
+    if (openSosAlerts.length === 0) return;
+    const timer = window.setInterval(() => setSosNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [openSosAlerts.length]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('sosAlertId')) {
+      setSirenMuted(false);
+      void unlockSirenAudio();
+    }
+  }, [location.search, unlockSirenAudio]);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data && event.data.type === 'SOS_NOTIFICATION_CLICK') {
+        setSirenMuted(false);
+        void unlockSirenAudio();
+        void loadData();
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
+  }, [loadData, unlockSirenAudio]);
+
+  const handleAcknowledgeSos = async (alertId: string) => {
+    setSosBusyId(alertId);
+    try {
+      const res = await apiRequest<{ alert: SosAlertRecord }>(`/api/company/sos/${alertId}/acknowledge`, {
+        method: 'POST',
+      });
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          sosAlerts: sortSosAlertsByUrgency(
+            (prev.sosAlerts ?? []).map((a) => (a.id === res.alert.id ? res.alert : a)),
+          ),
+        };
+      });
+      showToast({
+        title: `SOS acknowledged for ${res.alert.guardName}`,
+        description: 'Siren silenced for this alert. Response remains open until resolved.',
+        tone: 'success',
+      });
+    } catch (err) {
+      showToast({
+        title: 'Unable to acknowledge SOS alert',
+        description: err instanceof Error ? err.message : 'Request failed',
+        tone: 'error',
+      });
+    } finally {
+      setSosBusyId(null);
+    }
+  };
+
+  const handleResolveSos = async (alertId: string) => {
+    setSosBusyId(alertId);
+    try {
+      const res = await apiRequest<{ alert: SosAlertRecord }>(`/api/company/sos/${alertId}/resolve`, {
+        method: 'POST',
+      });
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          sosAlerts: sortSosAlertsByUrgency(
+            (prev.sosAlerts ?? []).map((a) => (a.id === res.alert.id ? res.alert : a)),
+          ),
+        };
+      });
+      showToast({
+        title: `SOS resolved for ${res.alert.guardName}`,
+        tone: 'success',
+      });
+      void loadData();
+    } catch (err) {
+      showToast({
+        title: 'Unable to resolve SOS alert',
+        description: err instanceof Error ? err.message : 'Request failed',
+        tone: 'error',
+      });
+    } finally {
+      setSosBusyId(null);
+    }
+  };
 
   const handleMarkNotificationRead = async (id: string) => {
     await apiRequest(`/api/notifications/${id}/read`, { method: 'POST' });
@@ -271,7 +450,30 @@ export function SupervisorPortal() {
       onNavigate={setActiveRoute}
       notifications={notifications}
       onMarkNotificationRead={(id) => void handleMarkNotificationRead(id)}
+      showPushAlerts
     >
+      {/* Active SOS Emergency Siren Banner */}
+      <SosSirenBanner
+        openAlerts={openSosAlerts}
+        sirenShouldPlay={sirenShouldPlay}
+        sirenSounding={sirenSounding}
+        sirenMuted={sirenMuted}
+        sirenAudioBlocked={sirenAudioBlocked}
+        sosNowMs={sosNowMs}
+        busyAlertId={sosBusyId}
+        onUnlockAudio={() => void unlockSirenAudio()}
+        onToggleMute={() => {
+          if (sirenMuted) {
+            setSirenMuted(false);
+            void unlockSirenAudio();
+          } else {
+            setSirenMuted(true);
+          }
+        }}
+        onAcknowledge={(alertId) => void handleAcknowledgeSos(alertId)}
+        onResolve={(alertId) => void handleResolveSos(alertId)}
+      />
+
       {loading || !data ? (
         <LoadingSkeleton rows={6} />
       ) : activeRoute === 'dashboard' ? (
@@ -1062,6 +1264,7 @@ export function SupervisorPortal() {
               </button>
             </div>
           </div>
+          <PushAlertButton variant="card" />
           <ChangePasswordCard />
         </div>
       )}
