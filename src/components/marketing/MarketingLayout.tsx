@@ -23,7 +23,13 @@ const NAV_LINKS = [
   { to: '/contact', label: 'Contact' },
 ];
 
-export function MarketingLayout({ children }: { children: React.ReactNode }) {
+export function MarketingLayout({
+  children,
+  hideFooter = false,
+}: {
+  children: React.ReactNode;
+  hideFooter?: boolean;
+}) {
   const { theme, toggleTheme } = useTheme();
   const { user } = useAuth();
   const { pathname } = useLocation();
@@ -216,6 +222,7 @@ export function MarketingLayout({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* Enterprise Footer */}
+      {!hideFooter && (
       <footer className="bg-[#10213D] text-slate-300 border-t border-[#1E355C]">
         <ScrollReveal className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-14">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
@@ -309,8 +316,9 @@ export function MarketingLayout({ children }: { children: React.ReactNode }) {
           </div>
         </ScrollReveal>
       </footer>
+      )}
 
-      <ScrollToTopButton />
+      {!hideFooter && <ScrollToTopButton />}
     </div>
   );
 }

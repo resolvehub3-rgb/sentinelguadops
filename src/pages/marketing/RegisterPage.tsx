@@ -79,8 +79,8 @@ export function RegisterPage() {
   };
 
   return (
-    <MarketingLayout>
-      <section className="py-12 sm:py-16 bg-slate-50 dark:bg-[#0D162B]">
+    <MarketingLayout hideFooter>
+      <section className="min-h-[calc(100vh-68px)] flex items-center py-10 sm:py-14 bg-slate-50 dark:bg-[#0D162B]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           {/* Left Context Column */}
           <ScrollReveal immediate className="lg:col-span-5 space-y-6 pt-2">
